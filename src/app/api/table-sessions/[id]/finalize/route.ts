@@ -59,6 +59,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const taxAmount = tableTax + fnbTax;
     const totalAmount = tableCost + fnbTotal + taxAmount;
     const transactionNumber = `TXN-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+    const transactionId = `TXN-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+    const midtransOrderId = `ORDER-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
 
     const created = await db.transaction(async (tx) => {
       const [locked] = await tx.select().from(tableSessions)
@@ -67,7 +69,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       if (!locked) throw new Error('ALREADY_FINALIZED');
 
       const [invoice] = await tx.insert(payments).values({
-        transactionNumber, customerName, customerPhone, customerId,
+        transactionNumber, transactionId, midtransOrderId, customerName, customerPhone, customerId,
         tableAmount: tableCost.toFixed(2), fnbAmount: fnbTotal.toFixed(2),
         discountAmount: '0.00', taxAmount: taxAmount.toFixed(2),
         totalAmount: totalAmount.toFixed(2), paymentMethods: null,
