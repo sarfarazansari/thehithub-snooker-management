@@ -4,7 +4,7 @@ import createIntlMiddleware from 'next-intl/middleware';
 
 const intlMiddleware = createIntlMiddleware({
   locales: ['id', 'en'],
-  defaultLocale: 'id',
+  defaultLocale: 'en',
   localeDetection: false
 });
 
@@ -19,7 +19,7 @@ export default withAuth(
     // Get the locale from the pathname or default to 'id'
     const locale = pathname.split('/')[1];
     const isValidLocale = ['id', 'en'].includes(locale);
-    const actualLocale = isValidLocale ? locale : 'id';
+    const actualLocale = isValidLocale ? locale : 'en'; // Default to 'en' if locale is not valid
     
     // Remove locale from pathname for auth checks
     const pathWithoutLocale = isValidLocale ? pathname.replace(`/${locale}`, '') || '/' : pathname;
