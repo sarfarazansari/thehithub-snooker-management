@@ -226,7 +226,7 @@ export default function AdminPage() {
                       id="taxName"
                       value={taxSettings.name}
                       onChange={(e) => setTaxSettings({ ...taxSettings, name: e.target.value })}
-                      placeholder="PPN"
+                      placeholder="GST"
                       required
                     />
                   </div>
