@@ -11,7 +11,7 @@ import { Manrope } from "next/font/google";
 const manrope = Manrope({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Chalkboard.id - Dashboard",
+  title: "THE HIT HUB - Snooker Club Management",
 };
 
 export default async function RootLayout({
@@ -24,7 +24,7 @@ export default async function RootLayout({
   const messages = await getMessages();
 
   return (
-    <html lang="id">
+    <html lang="en">
       <head>
         <ThemeModeScript />
       </head>
