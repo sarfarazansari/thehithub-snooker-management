@@ -19,6 +19,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
       return NextResponse.json({ error: 'End time must be after start time' }, { status: 400 });
     }
+    if (end > new Date()) return NextResponse.json({ error: 'End time cannot be in the future' }, { status: 400 });
     const [session] = await db.select().from(tableSessions)
       .where(and(eq(tableSessions.id, id), eq(tableSessions.status, 'pending_review'))).limit(1);
     if (!session) return NextResponse.json({ error: 'Pending session not found' }, { status: 404 });
