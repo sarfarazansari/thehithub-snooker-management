@@ -65,25 +65,39 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       staffId = (defaultId && defaultId !== '0') ? parseInt(defaultId) : 1;
     }
     
-    // Start new session
-    const newSession = await db.insert(tableSessions).values({
-      tableId,
-      customerName,
-      startTime: new Date(),
-      plannedDuration: mode === 'planned' ? parseInt(String(plannedDuration)) : 0,
-      durationType: sessionDurationType,
-      pricingPackageId,
-      status: 'active',
-      staffId,
-    }).returning();
+    // Claim the table and create its active session atomically. Pending billing
+    // sessions do not affect the physical table's availability.
+    const newSession = await db.transaction(async (tx) => {
+      const [claimedTable] = await tx.update(tables)
+        .set({ status: 'occupied', updatedAt: new Date() })
+        .where(and(eq(tables.id, tableId), eq(tables.status, 'available'), eq(tables.isActive, true)))
+        .returning();
+      if (!claimedTable) throw new Error('TABLE_NOT_AVAILABLE');
 
-    // Update table status to occupied
-    await db.update(tables)
-      .set({ status: 'occupied', updatedAt: new Date() })
-      .where(eq(tables.id, tableId));
+      const [existingActive] = await tx.select().from(tableSessions)
+        .where(and(eq(tableSessions.tableId, tableId), eq(tableSessions.status, 'active')))
+        .limit(1);
+      if (existingActive) throw new Error('ACTIVE_SESSION_EXISTS');
 
-    return NextResponse.json(newSession[0], { status: 201 });
+      const [created] = await tx.insert(tableSessions).values({
+        tableId,
+        customerName,
+        startTime: new Date(),
+        plannedDuration: mode === 'planned' ? parseInt(String(plannedDuration)) : 0,
+        durationType: sessionDurationType,
+        pricingPackageId,
+        status: 'active',
+        staffId,
+      }).returning();
+      return created;
+    });
+
+    return NextResponse.json(newSession, { status: 201 });
   } catch (error) {
+    if (error instanceof Error && (error.message === 'TABLE_NOT_AVAILABLE' || error.message === 'ACTIVE_SESSION_EXISTS')) {
+      return NextResponse.json({ error: 'Table is not available' }, { status: 409 });
+    }
+    console.error('Failed to start session:', error);
     return NextResponse.json({ error: 'Failed to start session' }, { status: 500 });
   }
 } 
