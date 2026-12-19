@@ -1,5 +1,5 @@
 import { pgTable, serial, varchar, text, decimal, integer, boolean, timestamp } from 'drizzle-orm/pg-core';
-import { tables } from './tables';
+import { tables, tableSessions } from './tables';
 
 // Staff table for attribution and performance tracking
 export const staff = pgTable('staff', {
@@ -37,6 +37,7 @@ export const fnbOrders = pgTable('fnb_orders', {
   id: serial('id').primaryKey(),
   orderNumber: varchar('order_number', { length: 50 }).notNull().unique(),
   tableId: integer('table_id').references(() => tables.id),
+  sessionId: integer('session_id').references(() => tableSessions.id),
   customerName: varchar('customer_name', { length: 100 }),
   customerPhone: varchar('customer_phone', { length: 20 }), // For draft order tracking
   subtotal: decimal('subtotal', { precision: 10, scale: 2 }).notNull(),
