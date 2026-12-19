@@ -28,7 +28,7 @@ import {
 import DefaultSpinner from "@/components/ui-components/Spinner/DefaultSpinner";
 import DurationManagement from "@/components/tables/DurationManagement";
 import MoveSessionModal from "@/components/tables/MoveSessionModal";
-import EnhancedBillingModal from "@/components/tables/EnhancedBillingModal";
+import PendingSessionsPanel from "@/components/tables/PendingSessionsPanel";
 import { PricingPackage } from "@/schema";
 import { calculateTax as calculateTaxFromSettings, formatTaxLabel } from "@/lib/tax";
 import { printHtml } from "@/lib/print-html";
@@ -678,9 +678,8 @@ const TablesManagement = () => {
       });
 
       if (response.ok) {
-        const data = await response.json();
-        setBillingData(data);
-        setShowBillingModal(true);
+        window.dispatchEvent(new Event('pending-sessions-refresh'));
+        showAlert('success', 'Session ended. Table is available; billing is pending review.');
         fetchTables();
       } else {
         const error = await response.json();
@@ -1175,6 +1174,8 @@ const TablesManagement = () => {
         </Button>
       </div>
 
+      <PendingSessionsPanel />
+
       {/* Tables Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {tables.map((table) => {
@@ -1316,7 +1317,7 @@ const TablesManagement = () => {
                         color="error"
                         size="xs"
                         className="flex-1"
-                        onClick={() => { setTableToStop(table); setShowStopConfirmModal(true); }}
+                        onClick={() => handleEndSession(table.id)}
                       >
                         <IconPlayerStop className="w-3 h-3 mr-1" />
                         {tCards('stopButton')}
@@ -1922,14 +1923,6 @@ const TablesManagement = () => {
           </Button>
         </Modal.Footer>
       </Modal>
-
-      {/* Enhanced Billing Modal */}
-      <EnhancedBillingModal
-        show={showBillingModal}
-        onClose={() => setShowBillingModal(false)}
-        billingData={billingData}
-        onConfirmPayment={handleBillingConfirm}
-      />
 
       {/* Duration Management Modal */}
       <Modal show={showDurationModal} onClose={() => setShowDurationModal(false)} size="md">
