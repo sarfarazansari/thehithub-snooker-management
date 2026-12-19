@@ -157,7 +157,7 @@ CREATE TABLE "payments" (
 	"transaction_id" varchar(100),
 	"midtrans_order_id" varchar(100),
 	"amount" numeric(10, 2),
-	"currency" varchar(3) DEFAULT 'IDR',
+	"currency" varchar(3) DEFAULT 'INR',
 	"payment_method" varchar(50),
 	"midtrans_response" text,
 	"created_at" timestamp DEFAULT now(),
