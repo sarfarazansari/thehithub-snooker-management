@@ -36,9 +36,9 @@ import { printHtml } from "@/lib/print-html";
 // Helper function to format currency
 const formatCurrency = (amount: number | string) => {
   const num = typeof amount === 'string' ? parseFloat(amount) : amount;
-  return new Intl.NumberFormat('id-ID', {
+  return new Intl.NumberFormat('en-IN', {
     style: 'currency',
-    currency: 'IDR',
+    currency: 'INR',
     minimumFractionDigits: 0
   }).format(num);
 };
@@ -169,8 +169,8 @@ const TablesManagement = () => {
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [taxSettings, setTaxSettings] = useState({
     enabled: false,
-    percentage: 11,
-    name: 'PPN',
+    percentage: 0,
+    name: 'GST',
     applyToTables: false,
     applyToFnb: true
   });
@@ -819,7 +819,7 @@ const TablesManagement = () => {
     const session = billingData.session;
 
     const formatCurrencyReceipt = (amount: number) =>
-      new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(amount);
+      new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(amount);
 
     // Fetch store settings for receipt
     fetch('/api/admin/settings')
@@ -884,7 +884,7 @@ const TablesManagement = () => {
               ${storePhone ? `<p>${storePhone}</p>` : ''}
               <p>Struk Pembayaran</p>
               <p style="font-size:13px; font-weight:bold; margin-top:4px">${paymentData.transactionNumber}</p>
-              <p>${new Date().toLocaleString('id-ID')}</p>
+              <p>${new Date().toLocaleString('en-IN')}</p>
             </div>
 
             <div class="section">
@@ -1006,9 +1006,9 @@ const TablesManagement = () => {
 
   const formatCurrency = (amount: string | number) => {
     const numericAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
-    return new Intl.NumberFormat('id-ID', {
+    return new Intl.NumberFormat('en-IN', {
       style: 'currency',
-      currency: 'IDR',
+      currency: 'INR',
       minimumFractionDigits: 0,
     }).format(numericAmount);
   };
@@ -1028,7 +1028,7 @@ const TablesManagement = () => {
 
   const formatTime = (dateTime: string | Date) => {
     const date = new Date(dateTime);
-    return date.toLocaleTimeString('id-ID', { 
+    return date.toLocaleTimeString('en-IN', { 
       hour: '2-digit', 
       minute: '2-digit',
       hour12: false 
