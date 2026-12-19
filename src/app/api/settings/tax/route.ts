@@ -23,8 +23,8 @@ export async function GET() {
       // Default tax settings
       taxSettings = {
         enabled: false,
-        percentage: 11,
-        name: 'PPN',
+        percentage: 0,
+        name: 'GST',
         applyToTables: false,
         applyToFnb: true
       };
