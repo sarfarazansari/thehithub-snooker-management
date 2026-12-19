@@ -683,7 +683,7 @@ const TablesManagement = () => {
         fetchTables();
       } else {
         const error = await response.json();
-        showAlert('error', error.message || tAlerts('failedToEndSession'));
+        showAlert('error', error.error || error.message || tAlerts('failedToEndSession'));
       }
     } catch (error) {
       showAlert('error', tAlerts('failedToEndSession'));
