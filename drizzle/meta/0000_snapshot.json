@@ -1090,7 +1090,7 @@
           "type": "varchar(3)",
           "primaryKey": false,
           "notNull": false,
-          "default": "'IDR'"
+          "default": "'INR'"
         },
         "payment_method": {
           "name": "payment_method",
