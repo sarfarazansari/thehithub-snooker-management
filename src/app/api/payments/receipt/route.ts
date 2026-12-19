@@ -34,8 +34,9 @@ export async function POST(request: NextRequest) {
       const existing = await tx.select().from(paymentAllocations).where(inArray(paymentAllocations.paymentId, invoiceIds));
       for (const allocation of allocations) {
         const invoice = invoices.find((item) => item.id === allocation.paymentId)!;
-        const received = existing.filter((item) => item.paymentId === allocation.paymentId).reduce((sum, item) => sum + Number(item.amount), 0);
-        if (allocation.amount > Number(invoice.totalAmount) - received + 0.01) throw new Error('ALLOCATION_EXCEEDS_DUE');
+        const allocated = existing.filter((item) => item.paymentId === allocation.paymentId).reduce((sum, item) => sum + Number(item.amount), 0);
+        const received = allocated || (invoice.status === 'success' ? Number(invoice.totalAmount) : 0);
+        if (invoice.status === 'cancelled' || invoice.status === 'failed' || allocation.amount > Number(invoice.totalAmount) - received + 0.01) throw new Error('ALLOCATION_EXCEEDS_DUE');
       }
       const [newReceipt] = await tx.insert(paymentReceipts).values({
         receiptNumber: `RCP-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
