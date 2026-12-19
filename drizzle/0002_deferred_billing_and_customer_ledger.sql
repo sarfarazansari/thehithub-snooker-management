@@ -54,20 +54,20 @@ DO $$ BEGIN
     FOREIGN KEY ("session_id") REFERENCES "table_sessions"("id");
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-DO $ BEGIN
+DO $deferred$ BEGIN
   ALTER TABLE "payment_receipts" ADD CONSTRAINT "payment_receipts_customer_id_customers_id_fk"
     FOREIGN KEY ("customer_id") REFERENCES "customers"("id");
-EXCEPTION WHEN duplicate_object THEN NULL; END $;
+EXCEPTION WHEN duplicate_object THEN NULL; END $deferred$;
 --> statement-breakpoint
-DO $ BEGIN
+DO $deferred$ BEGIN
   ALTER TABLE "payment_allocations" ADD CONSTRAINT "payment_allocations_receipt_id_payment_receipts_id_fk"
     FOREIGN KEY ("receipt_id") REFERENCES "payment_receipts"("id");
-EXCEPTION WHEN duplicate_object THEN NULL; END $;
+EXCEPTION WHEN duplicate_object THEN NULL; END $deferred$;
 --> statement-breakpoint
-DO $ BEGIN
+DO $deferred$ BEGIN
   ALTER TABLE "payment_allocations" ADD CONSTRAINT "payment_allocations_payment_id_payments_id_fk"
     FOREIGN KEY ("payment_id") REFERENCES "payments"("id");
-EXCEPTION WHEN duplicate_object THEN NULL; END $;
+EXCEPTION WHEN duplicate_object THEN NULL; END $deferred$;
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "table_sessions_pending_review_idx" ON "table_sessions" ("status", "end_time");
 --> statement-breakpoint
