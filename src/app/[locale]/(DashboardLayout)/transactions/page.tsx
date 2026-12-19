@@ -548,7 +548,7 @@ const TransactionsPage = () => {
           <p>${receiptTranslations.thankYou}</p>
           ${storeSettings.store_notes ? `<p style="margin-top:4px">${storeSettings.store_notes}</p>` : ''}
           <p>${receiptTranslations.businessName}</p>
-          <p>${receiptTranslations.generated}: ${new Date().toLocaleString(locale === 'id' ? 'en-IN' : 'en-US')}</p>
+          <p>${receiptTranslations.generated}: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</p>
         </div>
       </body>
       </html>
