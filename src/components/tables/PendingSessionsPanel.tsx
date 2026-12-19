@@ -80,8 +80,8 @@ export default function PendingSessionsPanel() {
     if (customer) {
       setPlayerName(customer.name);
       setPlayerPhone(customer.phone || '');
-      if (!payerName) setPayerName(customer.name);
-      if (!payerPhone) setPayerPhone(customer.phone || '');
+      setPayerName(customer.name);
+      setPayerPhone(customer.phone || '');
     }
   };
 
