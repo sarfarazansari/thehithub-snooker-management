@@ -139,9 +139,9 @@ const EnhancedAnalytics = () => {
   };
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('id-ID', {
+    return new Intl.NumberFormat('en-IN', {
       style: 'currency',
-      currency: 'IDR',
+      currency: 'INR',
       minimumFractionDigits: 0,
     }).format(amount);
   };
@@ -226,7 +226,7 @@ const EnhancedAnalytics = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
               <StatCard
                 title={tAnalytics('cards.totalRevenue')}
-                value={`Rp${Number(revenueBreakdown.summary.totalRevenue)}`}
+                value={`₹${Number(revenueBreakdown.summary.totalRevenue)}`}
                 subtitle={`${Number(revenueBreakdown.summary.totalRevenue) > 0 ? '+' : ''}${formatPercentage(Number(revenueBreakdown.summary.totalRevenue))} ${tAnalytics('cards.vsLastPeriod')}`}
                 icon={IconCurrency}
                 color="primary"
@@ -234,7 +234,7 @@ const EnhancedAnalytics = () => {
               />
               <StatCard
                 title={tAnalytics('cards.tableRevenue')}
-                value={`Rp${Number(revenueBreakdown.summary.tableRevenue)}`}
+                value={`₹${Number(revenueBreakdown.summary.tableRevenue)}`}
                 subtitle={`${dailyStats.sessions.totalSessions} ${tAnalytics('cards.sessions')}`}
                 icon={IconTable}
                 color="secondary"
@@ -242,7 +242,7 @@ const EnhancedAnalytics = () => {
               />
               <StatCard
                 title={tAnalytics('cards.fnbRevenue')}
-                value={`Rp${Number(revenueBreakdown.summary.fnbRevenue)}`}
+                value={`₹${Number(revenueBreakdown.summary.fnbRevenue)}`}
                 subtitle={`${dailyStats.fnb.totalOrders} ${tAnalytics('cards.orders')}`}
                 icon={IconCoffee}
                 color="success"
@@ -290,9 +290,9 @@ const EnhancedAnalytics = () => {
                           />
                           <Tooltip 
                             formatter={(value: any, name: any) => [
-                              new Intl.NumberFormat('id-ID', {
+                              new Intl.NumberFormat('en-IN', {
                                 style: 'currency',
-                                currency: 'IDR',
+                                currency: 'INR',
                                 minimumFractionDigits: 0,
                               }).format(Number(value) || 0),
                               name === 'tableRevenue' ? tAnalytics('tooltip.tableRevenue') : 
