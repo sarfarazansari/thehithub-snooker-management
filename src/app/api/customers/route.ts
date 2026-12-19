@@ -26,8 +26,9 @@ export async function GET() {
     }).from(tableSessions).leftJoin(tables, eq(tableSessions.tableId, tables.id));
     return NextResponse.json(rows.map((customer) => {
       const invoiceRows = invoices.filter((invoice) => invoice.customerId === customer.id).map((invoice) => {
-        const received = allocations.filter((allocation) => allocation.paymentId === invoice.id)
+        const allocated = allocations.filter((allocation) => allocation.paymentId === invoice.id)
           .reduce((sum, allocation) => sum + Number(allocation.amount), 0);
+        const received = allocated || (invoice.status === 'success' ? Number(invoice.totalAmount) : 0);
         return { ...invoice, received, outstanding: Math.max(0, Number(invoice.totalAmount) - received) };
       });
       return {
