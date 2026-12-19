@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS "customers" (
 CREATE TABLE IF NOT EXISTS "payment_receipts" (
   "id" serial PRIMARY KEY,
   "receipt_number" varchar(50) NOT NULL UNIQUE,
-  "customer_id" integer REFERENCES "customers"("id"),
+  "customer_id" integer,
   "amount" numeric(10,2) NOT NULL,
   "method" varchar(40) NOT NULL,
   "reference" varchar(120),
@@ -31,8 +31,8 @@ CREATE TABLE IF NOT EXISTS "payment_receipts" (
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "payment_allocations" (
   "id" serial PRIMARY KEY,
-  "receipt_id" integer NOT NULL REFERENCES "payment_receipts"("id"),
-  "payment_id" integer NOT NULL REFERENCES "payments"("id"),
+  "receipt_id" integer NOT NULL,
+  "payment_id" integer NOT NULL,
   "amount" numeric(10,2) NOT NULL,
   "created_at" timestamp NOT NULL DEFAULT now(),
   CONSTRAINT "payment_allocations_receipt_payment_unique" UNIQUE ("receipt_id", "payment_id")
@@ -52,6 +52,21 @@ DO $$ BEGIN
   ALTER TABLE "fnb_orders" ADD CONSTRAINT "fnb_orders_session_id_table_sessions_id_fk"
     FOREIGN KEY ("session_id") REFERENCES "table_sessions"("id");
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+--> statement-breakpoint
+DO $ BEGIN
+  ALTER TABLE "payment_receipts" ADD CONSTRAINT "payment_receipts_customer_id_customers_id_fk"
+    FOREIGN KEY ("customer_id") REFERENCES "customers"("id");
+EXCEPTION WHEN duplicate_object THEN NULL; END $;
+--> statement-breakpoint
+DO $ BEGIN
+  ALTER TABLE "payment_allocations" ADD CONSTRAINT "payment_allocations_receipt_id_payment_receipts_id_fk"
+    FOREIGN KEY ("receipt_id") REFERENCES "payment_receipts"("id");
+EXCEPTION WHEN duplicate_object THEN NULL; END $;
+--> statement-breakpoint
+DO $ BEGIN
+  ALTER TABLE "payment_allocations" ADD CONSTRAINT "payment_allocations_payment_id_payments_id_fk"
+    FOREIGN KEY ("payment_id") REFERENCES "payments"("id");
+EXCEPTION WHEN duplicate_object THEN NULL; END $;
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "table_sessions_pending_review_idx" ON "table_sessions" ("status", "end_time");
 --> statement-breakpoint
