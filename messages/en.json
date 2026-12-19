@@ -71,7 +71,7 @@
     "hourly": "Hourly"
   },
   "Dashboard": {
-    "title": "ChalkBoard Dashboard",
+    "title": "THE HIT HUB Dashboard",
     "subtitle": "Welcome back, {name}",
     "loading": "Loading dashboard...",
     "redirecting": "Redirecting to sign in...",
@@ -503,7 +503,7 @@
       "midtransResponse": "Midtrans Response",
       "print": "Print Receipt",
       "close": "Close",
-      "printLanguagePrompt": "Print receipt in English:",
+      "printLanguagePrompt": "Confirm receipt printing",
       "receipt": {
         "title": "THE HIT HUB",
         "subtitle": "Receipt",
