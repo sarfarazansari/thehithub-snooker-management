@@ -300,26 +300,6 @@ const TransactionsPage = () => {
     }
   };
 
-  const handleCancelPayment = async (paymentId: number) => {
-    try {
-      const response = await fetch(`/api/payments/${paymentId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'cancelled' }),
-      });
-
-      if (response.ok) {
-        showAlert('success', tAlerts('paymentCancelledSuccess'));
-        fetchPayments();
-        setShowPaymentModal(false);
-      } else {
-        showAlert('error', tAlerts('failedToCancelPayment'));
-      }
-    } catch (error) {
-      showAlert('error', tAlerts('failedToCancelPayment'));
-    }
-  };
-
   // Auto-open payment modal when redirected from checkout with paymentId param
   useEffect(() => {
     const paymentId = searchParams.get('paymentId');
