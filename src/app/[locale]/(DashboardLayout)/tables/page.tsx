@@ -158,13 +158,11 @@ const TablesManagement = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showSessionModal, setShowSessionModal] = useState(false);
-  const [showBillingModal, setShowBillingModal] = useState(false);
   const [showFnbModal, setShowFnbModal] = useState(false);
   const [showDurationModal, setShowDurationModal] = useState(false);
   const [showMoveSessionModal, setShowMoveSessionModal] = useState(false);
   const [selectedTable, setSelectedTable] = useState<BilliardTable | null>(null);
   const [selectedSession, setSelectedSession] = useState<TableSession | null>(null);
-  const [billingData, setBillingData] = useState<any>(null);
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [taxSettings, setTaxSettings] = useState({
     enabled: false,
@@ -202,8 +200,6 @@ const TablesManagement = () => {
   const autoEndTriggeredRef = useRef<Set<number>>(new Set());
   const defaultStaffIdRef = useRef<string>('');
   const [pricingPackages, setPricingPackages] = useState<PricingPackage[]>([]);
-  const [showStopConfirmModal, setShowStopConfirmModal] = useState(false);
-  const [tableToStop, setTableToStop] = useState<BilliardTable | null>(null);
 
   // Redirect if not authenticated
   useEffect(() => {
@@ -1772,48 +1768,6 @@ const TablesManagement = () => {
         <Modal.Footer>
           <Button color="secondary" onClick={() => setShowDurationModal(false)}>
             {tCommon('close')}
-          </Button>
-        </Modal.Footer>
-      </Modal>
-
-      {/* Stop Session Confirmation Modal */}
-      <Modal show={showStopConfirmModal} onClose={() => setShowStopConfirmModal(false)} size="md">
-        <Modal.Header>{t('stopConfirmation.title')}</Modal.Header>
-        <Modal.Body>
-          <div className="space-y-4">
-            <p className="text-dark dark:text-white">
-              {t('stopConfirmation.message', { tableName: tableToStop?.name || '' })}
-            </p>
-            {tableToStop && sessions[tableToStop.id] && (
-              <div className="bg-lightgray dark:bg-darkgray p-3 rounded-lg">
-                <p className="text-sm text-bodytext">
-                  {t('stopConfirmation.currentDuration')}:{' '}
-                  <span className="font-medium text-dark dark:text-white">
-                    {Math.floor(calculateElapsedTime(sessions[tableToStop.id].startTime) / 60)} {tCommon('minutes')}
-                  </span>
-                </p>
-              </div>
-            )}
-          </div>
-        </Modal.Body>
-        <Modal.Footer>
-          <Button
-            color="error"
-            onClick={() => {
-              if (tableToStop) {
-                handleEndSession(tableToStop.id);
-              }
-              setShowStopConfirmModal(false);
-              setTableToStop(null);
-            }}
-          >
-            {t('stopConfirmation.confirm')}
-          </Button>
-          <Button
-            color="secondary"
-            onClick={() => { setShowStopConfirmModal(false); setTableToStop(null); }}
-          >
-            {t('stopConfirmation.cancel')}
           </Button>
         </Modal.Footer>
       </Modal>
