@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
     if (!['cash', 'upi', 'card', 'bank_transfer'].includes(method)) {
       return NextResponse.json({ error: 'Invalid payment method' }, { status: 400 });
     }
-    if (!/^[a-zA-Z0-9-]{8,50}$/.test(requestKey)) {
+    if (!/^[a-zA-Z0-9-]{8,36}$/.test(requestKey)) {
       return NextResponse.json({ error: 'Invalid request key' }, { status: 400 });
     }
 
