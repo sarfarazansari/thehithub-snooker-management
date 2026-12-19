@@ -15,6 +15,13 @@
       "when": 1797681600000,
       "tag": "0001_set_payment_currency_inr",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797681600001,
+      "tag": "0002_deferred_billing_and_customer_ledger",
+      "breakpoints": true
     }
   ]
 }
