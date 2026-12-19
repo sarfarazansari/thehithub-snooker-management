@@ -81,6 +81,9 @@ interface Payment {
   updatedAt: string;
   customerName: string | null;
   customerPhone: string | null;
+  customerId?: number | null;
+  amountReceived?: number;
+  outstandingAmount?: number;
   tableSessions: TableSession[];
   fnbOrders: FnbOrder[];
 }
@@ -99,6 +102,8 @@ const TransactionsPage = () => {
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showPrintLanguageModal, setShowPrintLanguageModal] = useState(false);
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('cash');
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [taxSettings, setTaxSettings] = useState({
     enabled: false,
@@ -233,6 +238,8 @@ const TransactionsPage = () => {
     switch (status) {
       case 'pending':
         return <Badge color="warning">{t('Transactions.statuses.pending')}</Badge>;
+      case 'partial':
+        return <Badge color="info">Partially paid</Badge>;
       case 'success':
         return <Badge color="success">{t('Transactions.statuses.success')}</Badge>;
       case 'failed':
@@ -263,19 +270,30 @@ const TransactionsPage = () => {
   };
 
   const handlePayment = async (paymentId: number) => {
+    const amount = Number(paymentAmount);
+    const outstanding = Number(selectedPayment?.outstandingAmount ?? selectedPayment?.totalAmount ?? 0);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > outstanding + 0.01) {
+      showAlert('error', 'Enter a payment amount within the outstanding balance.');
+      return;
+    }
     try {
-      const response = await fetch(`/api/payments/${paymentId}`, {
-        method: 'PUT',
+      const response = await fetch('/api/payments/receipt', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'success' }),
+        body: JSON.stringify({
+          customerId: selectedPayment?.customerId || null,
+          amount,
+          method: paymentMethod,
+          allocations: [{ paymentId, amount }],
+        }),
       });
-
+      const data = await response.json();
       if (response.ok) {
-        showAlert('success', tAlerts('paymentMarkedSuccess'));
-        fetchPayments();
+        showAlert('success', 'Receipt recorded and invoice balance updated.');
+        await fetchPayments();
         setShowPaymentModal(false);
       } else {
-        showAlert('error', tAlerts('failedToUpdatePaymentStatus'));
+        showAlert('error', data.error || 'Failed to record receipt.');
       }
     } catch (error) {
       showAlert('error', tAlerts('failedToProcessPayment'));
@@ -318,6 +336,8 @@ const TransactionsPage = () => {
 
   const openPaymentModal = (payment: Payment) => {
     setSelectedPayment(payment);
+    setPaymentAmount(String(payment.outstandingAmount ?? payment.totalAmount));
+    setPaymentMethod('cash');
     setShowPaymentModal(true);
   };
 
@@ -621,6 +641,7 @@ const TransactionsPage = () => {
             >
               <option value="all">{t('Transactions.filters.allStatus')}</option>
               <option value="pending">{t('Transactions.statuses.pending')}</option>
+              <option value="partial">Partially paid</option>
               <option value="success">{t('Transactions.statuses.success')}</option>
               <option value="failed">{t('Transactions.statuses.failed')}</option>
               <option value="cancelled">{t('Transactions.statuses.cancelled')}</option>
@@ -667,7 +688,7 @@ const TransactionsPage = () => {
           <div className="bg-lightwarning p-4 rounded-lg">
             <div className="text-sm text-warning">{t('Transactions.stats.pending')}</div>
             <div className="text-2xl font-bold text-warning">
-              {filteredPayments.filter(p => p.status === 'pending').length}
+              {filteredPayments.filter(p => p.status === 'pending' || p.status === 'partial').length}
             </div>
           </div>
           <div className="bg-lightinfo p-4 rounded-lg">
@@ -675,8 +696,8 @@ const TransactionsPage = () => {
             <div className="text-2xl font-bold text-info">
               {formatCurrency(
                 filteredPayments
-                  .filter(p => p.status === 'success')
-                  .reduce((sum, p) => sum + parseFloat(p.totalAmount), 0)
+                  .filter(p => p.status === 'success' || p.status === 'partial')
+                  .reduce((sum, p) => sum + Number(p.amountReceived || 0), 0)
                   .toString()
               )}
             </div>
@@ -779,7 +800,7 @@ const TransactionsPage = () => {
                       >
                         <IconEye className="w-3 h-3" />
                       </Button>
-                      {payment.status === 'pending' && (
+                      {(payment.status === 'pending' || payment.status === 'partial') && (
                         <Button
                           color="primary"
                           size="xs"
@@ -992,10 +1013,12 @@ const TransactionsPage = () => {
                 </div>
               </div>
 
-              <div className="p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg">
-                <p className="text-sm text-yellow-800 dark:text-yellow-200">
-                  {t('Transactions.processPayment.staffConfirmation')}
-                </p>
+              <div className="rounded-lg border p-3 space-y-3">
+                <div className="flex justify-between text-sm"><span>Already received</span><strong>{formatCurrency(String(selectedPayment.amountReceived || 0))}</strong></div>
+                <div className="flex justify-between text-sm"><span>Outstanding</span><strong>{formatCurrency(String(selectedPayment.outstandingAmount ?? selectedPayment.totalAmount))}</strong></div>
+                <div><Label htmlFor="receipt-amount">Amount received now (INR)</Label><TextInput id="receipt-amount" type="number" min="0.01" max={selectedPayment.outstandingAmount ?? selectedPayment.totalAmount} step="0.01" value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} /></div>
+                <div><Label htmlFor="receipt-method">Payment method</Label><Select id="receipt-method" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option></Select></div>
+                <p className="text-xs text-bodytext">Only the amount entered above will be recorded as received. The remaining balance stays outstanding.</p>
               </div>
             </div>
           )}
@@ -1005,16 +1028,10 @@ const TransactionsPage = () => {
             color="success"
             onClick={() => selectedPayment && handlePayment(selectedPayment.id)}
           >
-            <IconCheck className="w-4 h-4 mr-2" />
-            {t('Transactions.processPayment.confirmPaid')}
+            <IconCreditCard className="w-4 h-4 mr-2" />
+            Record receipt
           </Button>
-          <Button
-            color="failure"
-            onClick={() => selectedPayment && handleCancelPayment(selectedPayment.id)}
-          >
-            <IconX className="w-4 h-4 mr-2" />
-            {t('Transactions.processPayment.cancelPayment')}
-          </Button>
+          <Button color="light" onClick={() => setShowPaymentModal(false)}>Close</Button>
         </Modal.Footer>
       </Modal>
 
