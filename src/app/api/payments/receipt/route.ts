@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
 
     const receipt = await db.transaction(async (tx) => {
       const invoiceIds = allocations.map((item: any) => item.paymentId);
-      const invoices = await tx.select().from(payments).where(inArray(payments.id, invoiceIds));
+      const invoices = await tx.select().from(payments).where(inArray(payments.id, invoiceIds)).for('update');
       if (invoices.length !== invoiceIds.length) throw new Error('INVOICE_NOT_FOUND');
       const customerIds = new Set(invoices.map((invoice) => invoice.customerId).filter((id): id is number => id !== null));
       if (customerIds.size > 1 || (body.customerId && [...customerIds].some((id) => id !== Number(body.customerId)))) {
