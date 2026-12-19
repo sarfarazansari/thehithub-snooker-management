@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 import { tables, tableSessions } from '@/schema/tables';
 import { pricingPackages } from '@/schema/pricing-packages';
 import { fnbOrders, fnbOrderItems, fnbItems } from '@/schema/fnb';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, gte, isNull } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 import { getTaxSettings } from '@/lib/tax-server';
 import { calculateTax } from '@/lib/tax';
