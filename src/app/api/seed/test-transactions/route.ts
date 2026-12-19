@@ -205,7 +205,7 @@ export async function POST() {
         fnbAmount: fnbTotalCost.toFixed(2),
         discountAmount: '0',
         taxAmount: createdOrders.reduce((total, order) => total + parseFloat(order.tax || '0'), 0).toFixed(2),
-        currency: 'IDR',
+        currency: 'INR',
         createdAt: new Date(),
         updatedAt: new Date(),
       }).returning();
