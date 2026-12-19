@@ -101,6 +101,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       message: 'Session finalized. Amount remains outstanding until a receipt is recorded.',
     }, { status: 201 });
   } catch (error) {
+    if (error instanceof Error && error.message.includes('Pricing package')) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     if (error instanceof Error && error.message === 'ALREADY_FINALIZED') {
       return NextResponse.json({ error: 'Session was already finalized' }, { status: 409 });
     }
