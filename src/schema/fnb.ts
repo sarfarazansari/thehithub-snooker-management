@@ -1,4 +1,4 @@
-import { pgTable, serial, varchar, text, decimal, integer, boolean, timestamp } from 'drizzle-orm/pg-core';
+import { pgTable, serial, varchar, text, decimal, integer, boolean, timestamp, index } from 'drizzle-orm/pg-core';
 import { tables, tableSessions } from './tables';
 
 // Staff table for attribution and performance tracking
@@ -48,7 +48,9 @@ export const fnbOrders = pgTable('fnb_orders', {
   staffId: integer('staff_id').references(() => staff.id), // Track order creator
   notes: text('notes'), // Special instructions or customer notes
   createdAt: timestamp('created_at').defaultNow(),
-});
+}, (table) => ({
+  sessionIdIdx: index('fnb_orders_session_id_idx').on(table.sessionId),
+}));
 
 export const fnbOrderItems = pgTable('fnb_order_items', {
   id: serial('id').primaryKey(),
