@@ -169,7 +169,7 @@ export async function POST(request: NextRequest) {
       sessionId, 
       orderId, 
       amount, 
-      currency = 'IDR', 
+      currency = 'INR', 
       paymentMethod 
     } = body;
 
