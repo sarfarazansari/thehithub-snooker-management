@@ -13,7 +13,7 @@ export default function LocaleWrapper({ children }: LocaleWrapperProps) {
 
   useEffect(() => {
     // Set the lang attribute on the html element
-    if (locale && ['id', 'en'].includes(locale)) {
+    if (locale && locale === 'en') {
       document.documentElement.lang = locale;
     }
   }, [locale]);
