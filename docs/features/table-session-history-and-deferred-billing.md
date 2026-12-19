@@ -1,7 +1,7 @@
 # Table Session History & Deferred Billing
 
 **Project:** THE HIT HUB Snooker Club Management  
-**Status:** Functional specification agreed; implementation not started  
+**Status:** Implementation committed; local database migration and runtime verification pending  
 **Target branch:** `chore/english-india-defaults`  
 **Last updated:** 19 December 2026
 
@@ -242,3 +242,45 @@ The feature is acceptable when:
 - Registered and walk-in/unknown customer flows both work.
 - Customer-wise session/payment history and outstanding balance are available.
 - Existing database data is preserved and no unrelated feature regresses.
+
+
+## 14. Implementation notes
+
+The first implementation pass is on `chore/english-india-defaults`.
+
+### Session lifecycle
+
+- `POST /api/tables/:id/end-session` now changes the active session to `pending_review` and makes the physical table available in one database transaction.
+- The table page calls this endpoint directly from Stop; it no longer opens the old billing/print modal.
+- Pending sessions are loaded independently through `GET /api/table-sessions/pending`. The queue is keyed by session ID, not table ID.
+- Starting a session claims an available table and inserts the active session in one transaction. Pending review sessions do not block table reuse.
+- Pending F&B orders are associated with the ended session using the new `fnb_orders.session_id` field, preventing an older session's pending orders from being charged to a later game on the same table.
+
+### Review and finalization
+
+- `POST /api/table-sessions/:id/preview` calculates the editable session's table charge, session-linked F&B amount and tax.
+- `POST /api/table-sessions/:id/finalize` revalidates the session and creates one unpaid invoice. It stores corrected start/end times, selected package, player/customer association and separate payer details. The session moves from `pending_review` to `completed`.
+- Closing the review dialog leaves the session pending. It does not cancel or delete it.
+- Shared calculation logic lives in `src/lib/deferred-billing.ts`.
+
+### Customer ledger and receipts
+
+- Added `customers`, `payment_receipts` and `payment_allocations`.
+- `GET/POST /api/customers` supports customer creation and returns session, bill, receipt and outstanding-balance history.
+- `POST /api/payments/receipt` records money received and allocates it to one or more invoices. Invoice status becomes `pending`, `partial` or `success` based on allocated receipts.
+- Customer ledger payment entry allocates a receipt against that customer's oldest outstanding sessions first. Each session invoice remains separate.
+- The Transactions page now supports partial and full receipt recording. It no longer treats an ordinary Cancel action as the way to represent an unpaid bill.
+
+### Database change
+
+Migration: `drizzle/0002_deferred_billing_and_customer_ledger.sql`
+
+The migration is additive: it adds nullable relationship/payer columns, creates customer and receipt tables, and adds indexes. It does not drop, truncate, reset, seed, or rewrite existing transaction/session rows. The existing INR currency default remains intact.
+
+**Important:** Do not run `bun run db:migrate` or `db:push` until the previously reported Drizzle migration failure is diagnosed against the local Docker database. The migration and matching Drizzle snapshot/journal entry are committed, but the migration has not been executed as part of this implementation pass.
+
+### Verification still required
+
+- Run TypeScript/build checks in the local Docker-backed project environment.
+- Diagnose the earlier `db:migrate` failure and inspect `__drizzle_migrations` before applying migration 0002.
+- Verify all 15 scenarios in Section 9 against the existing local database, especially F&B association, table reuse, partial receipts and multi-session settlement.
