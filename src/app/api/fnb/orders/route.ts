@@ -158,7 +158,7 @@ export async function POST(request: NextRequest) {
         transactionId: `TXN-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
         midtransOrderId: `ORDER-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
         amount: total.toString(),
-        currency: 'IDR',
+        currency: 'INR',
         paymentMethod: 'cash',
         
         createdAt: new Date(),
