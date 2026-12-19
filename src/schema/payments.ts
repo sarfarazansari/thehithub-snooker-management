@@ -1,5 +1,5 @@
 import { customers } from './customers';
-import { pgTable, serial, varchar, text, decimal, integer, timestamp, boolean } from 'drizzle-orm/pg-core';
+import { pgTable, serial, varchar, text, decimal, integer, timestamp, boolean, index } from 'drizzle-orm/pg-core';
 
 export const payments = pgTable('payments', {
   id: serial('id').primaryKey(),
@@ -27,7 +27,9 @@ export const payments = pgTable('payments', {
   
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
-});
+}, (table) => ({
+  customerIdIdx: index('payments_customer_id_idx').on(table.customerId),
+}));
 
 export type Payment = typeof payments.$inferSelect;
 export type NewPayment = typeof payments.$inferInsert; 
