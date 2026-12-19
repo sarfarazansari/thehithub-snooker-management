@@ -826,7 +826,7 @@ const TablesManagement = () => {
       .then(res => res.json())
       .then(data => {
         const s = data.settings || {};
-        const storeName = (s.store_name || 'CHALKBOARD BILLIARD').trim();
+        const storeName = (s.store_name || 'THE HIT HUB').trim();
         const storeAddress = (s.store_address || '').trim();
         const storePhone = (s.store_phone || '').trim();
         const storeNotes = (s.store_notes || '').trim();
@@ -1291,7 +1291,7 @@ const TablesManagement = () => {
                         {billingInfo.type === 'per_minute' ? (
                           <span>({billingInfo.billableMinutes} min × {formatCurrency(billingInfo.rate.toString())})</span>
                         ) : (
-                          <span>({billingInfo.billableHours} jam × {formatCurrency(billingInfo.rate.toString())})</span>
+                          <span>({billingInfo.billableHours} hours × {formatCurrency(billingInfo.rate.toString())})</span>
                         )}
                       </div>
                     </div>
