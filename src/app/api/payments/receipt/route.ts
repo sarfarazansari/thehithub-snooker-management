@@ -27,8 +27,9 @@ export async function POST(request: NextRequest) {
       const invoiceIds = allocations.map((item: any) => item.paymentId);
       const invoices = await tx.select().from(payments).where(inArray(payments.id, invoiceIds)).for('update');
       if (invoices.length !== invoiceIds.length) throw new Error('INVOICE_NOT_FOUND');
-      const customerIds = new Set(invoices.map((invoice) => invoice.customerId).filter((id): id is number => id !== null));
-      if (customerIds.size > 1 || (body.customerId && [...customerIds].some((id) => id !== Number(body.customerId)))) {
+      const invoiceCustomerId = invoices[0].customerId;
+      if (invoices.some((invoice) => invoice.customerId !== invoiceCustomerId) ||
+        (body.customerId && invoiceCustomerId !== Number(body.customerId))) {
         throw new Error('CUSTOMER_MISMATCH');
       }
       const existing = await tx.select().from(paymentAllocations).where(inArray(paymentAllocations.paymentId, invoiceIds));
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest) {
       }
       const [newReceipt] = await tx.insert(paymentReceipts).values({
         receiptNumber: `RCP-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
-        customerId: body.customerId ? Number(body.customerId) : [...customerIds][0] || null,
+        customerId: invoiceCustomerId,
         amount: amount.toFixed(2), method,
         reference: body.reference || null, notes: body.notes || null,
         receivedAt: body.receivedAt ? new Date(body.receivedAt) : new Date(),
