@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { customers } from '@/schema/customers';
 import { payments } from '@/schema/payments';
-import { paymentAllocations } from '@/schema/payment-receipts';
+import { paymentAllocations, paymentReceipts } from '@/schema/payment-receipts';
 import { eq, desc } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 
@@ -16,6 +16,7 @@ export async function GET() {
       status: payments.status, createdAt: payments.createdAt,
     }).from(payments).orderBy(desc(payments.createdAt));
     const allocations = await db.select().from(paymentAllocations);
+    const receipts = await db.select().from(paymentReceipts).orderBy(desc(paymentReceipts.receivedAt));
     return NextResponse.json(rows.map((customer) => {
       const invoiceRows = invoices.filter((invoice) => invoice.customerId === customer.id).map((invoice) => {
         const received = allocations.filter((allocation) => allocation.paymentId === invoice.id)
@@ -28,6 +29,10 @@ export async function GET() {
         received: invoiceRows.reduce((sum, invoice) => sum + invoice.received, 0),
         outstanding: invoiceRows.reduce((sum, invoice) => sum + invoice.outstanding, 0),
         invoices: invoiceRows,
+        receipts: receipts.filter((receipt) => receipt.customerId === customer.id).map((receipt) => ({
+          ...receipt,
+          allocations: allocations.filter((allocation) => allocation.receiptId === receipt.id),
+        })),
       };
     }));
   } catch (error) {
