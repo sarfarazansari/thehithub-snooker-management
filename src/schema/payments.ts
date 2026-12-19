@@ -19,7 +19,7 @@ export const payments = pgTable('payments', {
   transactionId: varchar('transaction_id', { length: 100 }).unique(),
   midtransOrderId: varchar('midtrans_order_id', { length: 100 }).unique(),
   amount: decimal('amount', { precision: 10, scale: 2 }),
-  currency: varchar('currency', { length: 3 }).default('IDR'),
+  currency: varchar('currency', { length: 3 }).default('INR'),
   paymentMethod: varchar('payment_method', { length: 50 }),
   midtransResponse: text('midtrans_response'),
   
