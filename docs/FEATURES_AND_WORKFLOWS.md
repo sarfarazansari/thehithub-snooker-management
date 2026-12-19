@@ -501,3 +501,36 @@ Decide whether snooker operations need table reservations/bookings, hourly block
 ## Bottom line
 
 The repository already has a foundation for table sessions, package-based billing, F&B orders, basic stock quantities, consolidated payment records and analytics. It is still Indonesian in several important financial/configuration details, and some reporting/security behavior is not production-safe. The India/THE HIT HUB adaptation should be a coherent configuration and workflow pass, not merely a translation-file edit.
+
+
+---
+
+## 12. THE HIT HUB India configuration — implementation update
+
+The branch now targets a single English-language deployment for THE HIT HUB:
+
+- Supported locale: `en` only; the Indonesian dictionary has been removed.
+- Locale formatting: `en-IN`.
+- Payment currency: `INR`.
+- Currency symbol: Indian Rupee (`₹`).
+- Default HTML language: English.
+- Timezone used in updated receipt/billing displays: `Asia/Kolkata`.
+- Language dropdowns have been removed from the application header; legacy switcher components return no UI.
+- New payment API records, F&B standalone payments, test transaction records and the payment schema default use INR.
+- The initial Drizzle schema migration and snapshot now declare INR as the currency default.
+- Updated operational screens and the table billing modal format monetary values using INR.
+- Receipt output is English-only.
+- Tax fallback is disabled with a neutral GST label and 0% placeholder. This is deliberate: no GST rate is assumed or automatically enabled.
+
+### Important data migration warning
+
+Changing the currency code/default does not convert existing database amounts. Existing payment rows may still contain `IDR`, and existing numeric prices may have been entered using Indonesian sample values. Review existing tables, pricing packages, F&B item prices, payment history and saved tax settings before using the database for live HitHub operations. Do not treat a display-format change as an exchange-rate conversion.
+
+The existing database must also be synchronized with the updated schema/migration before relying on its column default. The API now explicitly creates new payments as INR, but previously persisted records are intentionally not rewritten automatically.
+
+### Remaining work before production
+
+- Replace/demo-seed cleanup: the original seed script still contains Indonesian sample names, menu items and demo prices. Do not run it against a live HitHub database.
+- Review existing saved `tax_settings`; a previously persisted PPN configuration is not overwritten automatically. Configure the correct GST treatment only after confirming it.
+- Run install/typecheck/build/test against the local checkout after pulling this branch. The GitHub file edits have not been executed against the user's local Docker database in this documentation pass.
+- Confirm the actual HitHub table names, hourly/per-minute prices, menu and staff records from the club before production setup.
