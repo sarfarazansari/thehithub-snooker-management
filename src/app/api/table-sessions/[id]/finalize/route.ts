@@ -21,16 +21,17 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const startTime = new Date(body.startTime);
     const endTime = new Date(body.endTime);
     const customerId = body.customerId ? Number(body.customerId) : null;
-    const customerName = String(body.customerName || 'Walk-in Customer').trim();
+    const customerName = String(body.customerName || '').trim();
     const customerPhone = String(body.customerPhone || '').trim() || null;
     const payerName = String(body.payerName || customerName).trim();
     const payerPhone = String(body.payerPhone || customerPhone || '').trim() || null;
-    const packageId = body.pricingPackageId || null;
+    const packageId = String(body.pricingPackageId || '');
 
     if (!Number.isFinite(startTime.getTime()) || !Number.isFinite(endTime.getTime()) || endTime <= startTime) {
       return NextResponse.json({ error: 'End time must be after start time' }, { status: 400 });
     }
     if (!customerName) return NextResponse.json({ error: 'Player name is required' }, { status: 400 });
+    if (!packageId) return NextResponse.json({ error: 'Pricing package is required' }, { status: 400 });
 
     const [target] = await db.select().from(tableSessions)
       .where(and(eq(tableSessions.id, sessionId), eq(tableSessions.status, 'pending_review')))
@@ -42,11 +43,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       if (!customer) return NextResponse.json({ error: 'Selected customer does not exist' }, { status: 400 });
     }
 
-    const charge = calculateSessionCharge(startTime, endTime, selectedPackage!);
+    const [selectedPackage] = await db.select().from(pricingPackages).where(eq(pricingPackages.id, packageId)).limit(1);
+    if (!selectedPackage) return NextResponse.json({ error: 'Selected pricing package does not exist' }, { status: 400 });
+
+    const [orders, taxSettings] = await Promise.all([
+      db.select().from(fnbOrders).where(and(eq(fnbOrders.sessionId, sessionId), eq(fnbOrders.status, 'pending'))),
+      getTaxSettings(),
+    ]);
+    const fnbTotal = orders.reduce((sum, order) => sum + Number(order.total || 0), 0);
+    const charge = calculateSessionCharge(startTime, endTime, selectedPackage);
     const duration = charge.durationMinutes;
-    const rateType = charge.rateType;
-    const rate = charge.rate;
-    const billableUnits = charge.billableUnits;
     const tableCost = charge.tableCost;
     const tableTax = calculateTax(tableCost, taxSettings, true);
     const fnbTax = calculateTax(fnbTotal, taxSettings, false);
@@ -73,7 +79,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const [updated] = await tx.update(tableSessions).set({
         startTime, endTime, actualDuration: duration,
         originalDuration: target.originalDuration ?? duration,
-        pricingPackageId: packageId, durationType: rateType,
+        pricingPackageId: packageId, durationType: selectedPackage.category,
         customerName, customerPhone, customerId, payerName, payerPhone,
         totalCost: totalAmount.toFixed(2), paymentId: invoice.id, status: 'completed',
       }).where(and(eq(tableSessions.id, sessionId), eq(tableSessions.status, 'pending_review'))).returning();
@@ -88,7 +94,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     return NextResponse.json({
       ...created,
-      billing: { duration, tableCost, fnbTotal, tableTax, fnbTax, taxAmount, totalAmount, billableUnits, rate, rateType },
+      billing: {
+        duration, tableCost, fnbTotal, tableTax, fnbTax, taxAmount, totalAmount,
+        billableUnits: charge.billableUnits, rate: charge.rate, rateType: charge.rateType,
+      },
       message: 'Session finalized. Amount remains outstanding until a receipt is recorded.',
     }, { status: 201 });
   } catch (error) {
