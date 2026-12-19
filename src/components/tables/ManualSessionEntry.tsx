@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Label, Modal, Select, TextInput } from 'flowbite-react';
 
 type TableOption = { id: number; name: string };
@@ -32,7 +32,7 @@ export default function ManualSessionEntry() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  const loadOptions = async () => {
+  const loadOptions = useCallback(async () => {
     const [tableResponse, packageResponse, customerResponse] = await Promise.all([
       fetch('/api/tables'),
       fetch('/api/pricing-packages?isActive=true'),
@@ -41,9 +41,9 @@ export default function ManualSessionEntry() {
     if (tableResponse.ok) setTables(await tableResponse.json());
     if (packageResponse.ok) setPackages(await packageResponse.json());
     if (customerResponse.ok) setCustomers(await customerResponse.json());
-  };
+  }, []);
 
-  useEffect(() => { loadOptions(); }, []);
+  useEffect(() => { void loadOptions(); }, [loadOptions]);
 
   const resetForm = () => {
     setTableId('');
