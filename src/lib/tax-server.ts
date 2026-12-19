@@ -19,8 +19,8 @@ export async function getTaxSettings(): Promise<TaxSettings> {
   // Default tax settings
   return {
     enabled: false,
-    percentage: 11,
-    name: 'PPN',
+    percentage: 0,
+    name: 'GST',
     applyToTables: false,
     applyToFnb: true
   };
