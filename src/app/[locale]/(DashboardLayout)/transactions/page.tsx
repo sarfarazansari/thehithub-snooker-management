@@ -666,7 +666,7 @@ const TransactionsPage = () => {
             </div>
           </div>
           <div className="bg-lightwarning p-4 rounded-lg">
-            <div className="text-sm text-warning">{t('Transactions.stats.pending')}</div>
+            <div className="text-sm text-warning">Outstanding invoices</div>
             <div className="text-2xl font-bold text-warning">
               {filteredPayments.filter(p => p.status === 'pending' || p.status === 'partial').length}
             </div>
