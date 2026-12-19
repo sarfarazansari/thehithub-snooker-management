@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import createIntlMiddleware from 'next-intl/middleware';
 
 const intlMiddleware = createIntlMiddleware({
-  locales: ['id', 'en'],
+  locales: ['en'],
   defaultLocale: 'en',
   localeDetection: false
 });
@@ -16,9 +16,9 @@ export default withAuth(
     // Apply internationalization middleware first
     const intlResponse = intlMiddleware(req);
 
-    // Get the locale from the pathname or default to 'id'
+    // Get the locale from the pathname or default to 'en'
     const locale = pathname.split('/')[1];
-    const isValidLocale = ['id', 'en'].includes(locale);
+    const isValidLocale = ['en'].includes(locale);
     const actualLocale = isValidLocale ? locale : 'en'; // Default to 'en' if locale is not valid
     
     // Remove locale from pathname for auth checks
@@ -43,7 +43,7 @@ export default withAuth(
         
         // Get the locale from the pathname
         const locale = pathname.split('/')[1];
-        const isValidLocale = ['id', 'en'].includes(locale);
+        const isValidLocale = ['en'].includes(locale);
         const pathWithoutLocale = isValidLocale ? pathname.replace(`/${locale}`, '') || '/' : pathname;
         
         // Allow access to public routes
