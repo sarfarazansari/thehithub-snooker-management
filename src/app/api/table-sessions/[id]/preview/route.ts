@@ -7,6 +7,7 @@ import { eq, and } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 import { getTaxSettings } from '@/lib/tax-server';
 import { calculateTax } from '@/lib/tax';
+import { calculateSessionCharge } from '@/lib/deferred-billing';
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await auth()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -27,20 +28,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const orders = await db.select().from(fnbOrders)
       .where(and(eq(fnbOrders.sessionId, id), eq(fnbOrders.status, 'pending')));
     const fnbTotal = orders.reduce((sum, order) => sum + Number(order.total || 0), 0);
-    const elapsed = end.getTime() - start.getTime();
-    const minutes = Math.max(1, Math.ceil(elapsed / 60000));
-    const perMinute = pkg.category === 'per_minute';
-    const rate = Number(perMinute ? pkg.perMinuteRate : pkg.hourlyRate);
-    const units = perMinute
-      ? Math.floor(elapsed / 60000) + (elapsed % 60000 > 30000 ? 1 : 0)
-      : Math.ceil(minutes / 60);
-    const tableCost = units * rate;
+    const charge = calculateSessionCharge(start, end, pkg);
+    const tableCost = charge.tableCost;
     const taxSettings = await getTaxSettings();
     const tableTax = calculateTax(tableCost, taxSettings, true);
     const fnbTax = calculateTax(fnbTotal, taxSettings, false);
     const taxAmount = tableTax + fnbTax;
     return NextResponse.json({
-      duration: minutes, packageName: pkg.name, rate, rateType: pkg.category, billableUnits: units,
+      duration: charge.durationMinutes, packageName: pkg.name, rate: charge.rate, rateType: charge.rateType, billableUnits: charge.billableUnits,
       tableCost, fnbTotal, subtotal: tableCost + fnbTotal, tableTax, fnbTax,
       taxAmount, totalAmount: tableCost + fnbTotal + taxAmount,
     });
