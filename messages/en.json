@@ -503,11 +503,9 @@
       "midtransResponse": "Midtrans Response",
       "print": "Print Receipt",
       "close": "Close",
-      "printLanguagePrompt": "Select print language:",
-      "printInEnglish": "Print in English",
-      "printInIndonesian": "Print in Indonesian",
+      "printLanguagePrompt": "Print receipt in English:",
       "receipt": {
-        "title": "CHALKBOARD BILLIARD",
+        "title": "THE HIT HUB",
         "subtitle": "Receipt",
         "transaction": "Transaction",
         "date": "Date",
@@ -527,7 +525,7 @@
         "total": "TOTAL",
         "footer": {
           "thankYou": "Thank you for visiting!",
-          "businessName": "ChalkBoard Billiard Hall",
+          "businessName": "THE HIT HUB",
           "generated": "Generated"
         }
       }
@@ -792,10 +790,10 @@
       "billingType": "Billing Type",
       "hourlyBilling": "Hourly Billing",
       "perMinuteBilling": "Per-Minute Billing",
-      "hourlyRate": "Hourly Rate (IDR)",
+      "hourlyRate": "Hourly Rate (INR)",
       "hourlyRatePlaceholder": "e.g. 100000",
       "hourlyRateHelper": "Full session hours will be rounded up",
-      "perMinuteRate": "Per-Minute Rate (IDR)",
+      "perMinuteRate": "Per-Minute Rate (INR)",
       "perMinuteRatePlaceholder": "e.g. 1500",
       "perMinuteRateHelper": "Session minutes rounded up after 30 seconds",
       "status": "Status",
@@ -813,7 +811,7 @@
     "billingTitle": "Session Billing Summary",
     "fnbTitle": "F&B Order - {tableName}",
     "customerLabel": "Customer Name",
-    "hourlyRateLabel": "Hourly Rate (IDR)",
+    "hourlyRateLabel": "Hourly Rate (INR)",
     "statusLabel": "Status",
     "plannedDurationLabel": "Planned Duration (minutes)",
     "cancelButton": "Cancel",
@@ -954,7 +952,7 @@
       "enabled": "Enabled"
     },
     "taxSettings": {
-      "title": "Tax Settings (PPN)",
+      "title": "GST Settings",
       "subtitle": "Configure tax settings for table sessions and F&B orders",
       "enableTax": "Enable Tax Collection",
       "taxPercentage": "Tax Percentage (%)",
@@ -963,7 +961,7 @@
       "tableSessions": "Table Sessions",
       "fnbOrders": "Food & Beverage Orders",
       "note": "Note:",
-      "noteText": "Current tax rate in Indonesia is 11% (PPN). Changes will apply to new orders and sessions only.",
+      "noteText": "GST is not enabled by default. Confirm the applicable rate before enabling tax collection. Changes apply to new orders and sessions only.",
       "saving": "Saving...",
       "saveTaxSettings": "Save Tax Settings"
     },
@@ -971,9 +969,9 @@
       "title": "Store Information",
       "subtitle": "Configure your billiard hall details for receipts",
       "storeName": "Store Name",
-      "storeNamePlaceholder": "e.g., Chalkboard Billiard",
+      "storeNamePlaceholder": "THE HIT HUB",
       "storeAddress": "Address",
-      "storeAddressPlaceholder": "e.g., Jl. Sudirman No. 123",
+      "storeAddressPlaceholder": "Shajapur, Madhya Pradesh",
       "storePhone": "Phone Number",
       "storePhonePlaceholder": "e.g., 021-1234567",
       "storeNotes": "Additional Notes (printed on receipt)",
