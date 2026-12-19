@@ -9,6 +9,7 @@ import { eq, and } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 import { getTaxSettings } from '@/lib/tax-server';
 import { calculateTax } from '@/lib/tax';
+import { calculateSessionCharge } from '@/lib/deferred-billing';
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await auth()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -41,30 +42,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       if (!customer) return NextResponse.json({ error: 'Selected customer does not exist' }, { status: 400 });
     }
 
-    const duration = Math.max(1, Math.ceil((endTime.getTime() - startTime.getTime()) / 60000));
-    let selectedPackage = null;
-    if (packageId) {
-      const [found] = await db.select().from(pricingPackages).where(eq(pricingPackages.id, packageId)).limit(1);
-      if (!found) return NextResponse.json({ error: 'Selected pricing package does not exist' }, { status: 400 });
-      selectedPackage = found;
-    }
-
-    const [orders, taxSettings] = await Promise.all([
-      db.select().from(fnbOrders).where(and(eq(fnbOrders.sessionId, sessionId), eq(fnbOrders.status, 'pending'))),
-      getTaxSettings(),
-    ]);
-    const fnbTotal = orders.reduce((sum, order) => sum + Number(order.total || 0), 0);
-    const rateType = selectedPackage?.category || target.durationType || 'hourly';
-    const rate = rateType === 'per_minute'
-      ? Number(selectedPackage?.perMinuteRate || 0)
-      : Number(selectedPackage?.hourlyRate || 0);
-    if (rate <= 0) return NextResponse.json({ error: 'The selected package has no valid rate' }, { status: 400 });
-
-    const elapsedMs = endTime.getTime() - startTime.getTime();
-    const billableUnits = rateType === 'per_minute'
-      ? Math.floor(elapsedMs / 60000) + (elapsedMs % 60000 > 30000 ? 1 : 0)
-      : Math.ceil(duration / 60);
-    const tableCost = billableUnits * rate;
+    const charge = calculateSessionCharge(startTime, endTime, selectedPackage!);
+    const duration = charge.durationMinutes;
+    const rateType = charge.rateType;
+    const rate = charge.rate;
+    const billableUnits = charge.billableUnits;
+    const tableCost = charge.tableCost;
     const tableTax = calculateTax(tableCost, taxSettings, true);
     const fnbTax = calculateTax(fnbTotal, taxSettings, false);
     const taxAmount = tableTax + fnbTax;
