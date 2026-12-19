@@ -136,8 +136,9 @@ export async function GET(request: NextRequest) {
           })
         );
 
-        const amountReceived = allAllocations.filter((allocation) => allocation.paymentId === payment.id)
+        const allocatedAmount = allAllocations.filter((allocation) => allocation.paymentId === payment.id)
           .reduce((sum, allocation) => sum + Number(allocation.amount), 0);
+        const amountReceived = allocatedAmount || (payment.status === 'success' ? Number(payment.totalAmount) : 0);
 
         return {
           ...payment,
