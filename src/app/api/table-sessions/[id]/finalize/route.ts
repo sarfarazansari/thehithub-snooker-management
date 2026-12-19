@@ -31,6 +31,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return NextResponse.json({ error: 'End time must be after start time' }, { status: 400 });
     }
     if (!customerName) return NextResponse.json({ error: 'Player name is required' }, { status: 400 });
+    if (customerName.length > 100 || (customerPhone && customerPhone.length > 20) || payerName.length > 100 || (payerPhone && payerPhone.length > 20)) {
+      return NextResponse.json({ error: 'Player and payer details exceed the allowed length' }, { status: 400 });
+    }
+    if (endTime > new Date()) return NextResponse.json({ error: 'End time cannot be in the future' }, { status: 400 });
+    if (body.customerId && (!Number.isInteger(customerId) || Number(customerId) <= 0)) {
+      return NextResponse.json({ error: 'Invalid customer selection' }, { status: 400 });
+    }
     if (!packageId) return NextResponse.json({ error: 'Pricing package is required' }, { status: 400 });
 
     const [target] = await db.select().from(tableSessions)
