@@ -9,8 +9,8 @@ export async function GET() {
     console.error('Error fetching tax settings:', error);
     return NextResponse.json({ 
       enabled: false, 
-      percentage: 11, 
-      name: 'PPN', 
+      percentage: 0, 
+      name: 'GST', 
       applyToTables: false, 
       applyToFnb: true 
     });
