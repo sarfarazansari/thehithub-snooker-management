@@ -65,8 +65,8 @@ interface FnbOrder {
 interface Payment {
   id: number;
   transactionNumber: string;
-  transactionId: string;
-  midtransOrderId: string;
+  transactionId: string | null;
+  midtransOrderId: string | null;
   amount: string;
   totalAmount: string;
   tableAmount: string;
@@ -198,8 +198,8 @@ const TransactionsPage = () => {
     // Search filter
     if (searchTerm) {
       filtered = filtered.filter(payment =>
-        payment.transactionId.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        payment.midtransOrderId.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (payment.transactionId || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (payment.midtransOrderId || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (payment.paymentMethod && payment.paymentMethod.toLowerCase().includes(searchTerm.toLowerCase()))
       );
     }
