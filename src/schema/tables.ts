@@ -1,5 +1,6 @@
 import { pgTable, serial, varchar, decimal, boolean, timestamp, integer, uuid } from 'drizzle-orm/pg-core';
 import { pricingPackages } from './pricing-packages';
+import { customers } from './customers';
 
 export const tables = pgTable('tables', {
   id: serial('id').primaryKey(),
@@ -18,6 +19,9 @@ export const tableSessions = pgTable('table_sessions', {
   tableId: integer('table_id').references(() => tables.id).notNull(),
   customerName: varchar('customer_name', { length: 100 }).notNull(),
   customerPhone: varchar('customer_phone', { length: 20 }), // Enhanced customer tracking
+  customerId: integer('customer_id').references(() => customers.id),
+  payerName: varchar('payer_name', { length: 100 }),
+  payerPhone: varchar('payer_phone', { length: 20 }),
   startTime: timestamp('start_time').notNull(),
   endTime: timestamp('end_time'),
   plannedDuration: integer('planned_duration').notNull(), // in minutes (0 means open table)
@@ -26,7 +30,7 @@ export const tableSessions = pgTable('table_sessions', {
   durationType: varchar('duration_type', { length: 20 }).default('hourly'), // hourly, per_minute
   pricingPackageId: uuid('pricing_package_id').references(() => pricingPackages.id), // Track which package was used
   totalCost: decimal('total_cost', { precision: 10, scale: 2 }),
-  status: varchar('status', { length: 20 }).default('active'), // active, completed, cancelled
+  status: varchar('status', { length: 20 }).default('active'), // active, pending_review, completed, cancelled
   paymentId: integer('payment_id'), // Will reference payments.id (reverse reference pattern)
   staffId: integer('staff_id'), // Will reference staff.id (avoid circular import)
   sessionRating: integer('session_rating'), // 1-5 customer satisfaction
