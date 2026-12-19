@@ -169,16 +169,16 @@ const EnhancedBillingModal: React.FC<EnhancedBillingModalProps> = ({
   const currentBilling = recalculatedBilling || billingData;
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('id-ID', {
+    return new Intl.NumberFormat('en-IN', {
       style: 'currency',
-      currency: 'IDR',
+      currency: 'INR',
       minimumFractionDigits: 0,
     }).format(amount);
   };
 
   const formatDateTime = (dateString: string) => {
     const date = new Date(dateString);
-    return date.toLocaleString('id-ID', {
+    return date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
