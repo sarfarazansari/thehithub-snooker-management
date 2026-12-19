@@ -29,6 +29,7 @@ import DefaultSpinner from "@/components/ui-components/Spinner/DefaultSpinner";
 import DurationManagement from "@/components/tables/DurationManagement";
 import MoveSessionModal from "@/components/tables/MoveSessionModal";
 import PendingSessionsPanel from "@/components/tables/PendingSessionsPanel";
+import ManualSessionEntry from "@/components/tables/ManualSessionEntry";
 import { PricingPackage } from "@/schema";
 import { calculateTax as calculateTaxFromSettings, formatTaxLabel } from "@/lib/tax";
 
@@ -1002,6 +1003,7 @@ const TablesManagement = () => {
         </Button>
       </div>
 
+      <ManualSessionEntry />
       <PendingSessionsPanel />
 
       {/* Tables Grid */}
