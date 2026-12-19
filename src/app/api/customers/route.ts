@@ -25,7 +25,7 @@ export async function GET() {
       payerPhone: tableSessions.payerPhone, status: tableSessions.status,
     }).from(tableSessions).leftJoin(tables, eq(tableSessions.tableId, tables.id));
     return NextResponse.json(rows.map((customer) => {
-      const invoiceRows = invoices.filter((invoice) => invoice.customerId === customer.id).map((invoice) => {
+      const invoiceRows = invoices.filter((invoice) => invoice.customerId === customer.id && invoice.status !== 'cancelled' && invoice.status !== 'failed').map((invoice) => {
         const allocated = allocations.filter((allocation) => allocation.paymentId === invoice.id)
           .reduce((sum, allocation) => sum + Number(allocation.amount), 0);
         const received = allocated || (invoice.status === 'success' ? Number(invoice.totalAmount) : 0);
