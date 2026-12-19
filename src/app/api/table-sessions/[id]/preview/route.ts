@@ -40,6 +40,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       taxAmount, totalAmount: tableCost + fnbTotal + taxAmount,
     });
   } catch (error) {
+    if (error instanceof Error && error.message.includes('Pricing package')) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error('Failed to preview session bill:', error);
     return NextResponse.json({ error: 'Failed to calculate bill preview' }, { status: 500 });
   }
