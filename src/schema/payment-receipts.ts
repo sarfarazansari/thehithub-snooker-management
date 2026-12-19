@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, varchar, decimal, timestamp, text } from 'drizzle-orm/pg-core';
+import { pgTable, serial, integer, varchar, decimal, timestamp, text, index, unique } from 'drizzle-orm/pg-core';
 import { customers } from './customers';
 import { payments } from './payments';
 
@@ -20,7 +20,10 @@ export const paymentAllocations = pgTable('payment_allocations', {
   paymentId: integer('payment_id').references(() => payments.id).notNull(),
   amount: decimal('amount', { precision: 10, scale: 2 }).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+}, (table) => ({
+  paymentIdIdx: index('payment_allocations_payment_id_idx').on(table.paymentId),
+  receiptPaymentUnique: unique('payment_allocations_receipt_payment_unique').on(table.receiptId, table.paymentId),
+}));
 
 export type PaymentReceipt = typeof paymentReceipts.$inferSelect;
 export type PaymentAllocation = typeof paymentAllocations.$inferSelect;
