@@ -95,7 +95,7 @@ const authOptions: AuthOptions = {
     },
   },
   pages: {
-    signIn: '/id/auth/signin',
+    signIn: '/en/auth/signin',
   },
 };
 
