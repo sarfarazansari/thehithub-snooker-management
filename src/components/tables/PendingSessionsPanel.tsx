@@ -52,7 +52,12 @@ export default function PendingSessionsPanel() {
     if (packageResponse.ok) setPackages(await packageResponse.json());
   }, []);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    refresh();
+    const listener = () => refresh();
+    window.addEventListener('pending-sessions-refresh', listener);
+    return () => window.removeEventListener('pending-sessions-refresh', listener);
+  }, [refresh]);
 
   const openEditor = (item: PendingSession) => {
     setSelected(item);
