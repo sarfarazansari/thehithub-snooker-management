@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { payments } from '@/schema/payments';
+import { paymentAllocations } from '@/schema/payment-receipts';
 import { tableSessions, tables } from '@/schema/tables';
 import { fnbOrders, fnbOrderItems, fnbItems, fnbCategories, staff } from '@/schema/fnb';
 import { eq, and, sql } from 'drizzle-orm';
@@ -57,6 +58,9 @@ export async function GET(request: NextRequest) {
     } else {
       paymentsList = await db.select().from(payments).orderBy(sql`${payments.createdAt} desc`);
     }
+
+    // Fetch receipt allocations once so each invoice exposes its actual paid and due balances.
+    const allAllocations = await db.select().from(paymentAllocations);
 
     // Fetch related data for each payment
     const paymentsWithRelations = await Promise.all(
@@ -132,8 +136,13 @@ export async function GET(request: NextRequest) {
           })
         );
 
+        const amountReceived = allAllocations.filter((allocation) => allocation.paymentId === payment.id)
+          .reduce((sum, allocation) => sum + Number(allocation.amount), 0);
+
         return {
           ...payment,
+          amountReceived,
+          outstandingAmount: Math.max(0, Number(payment.totalAmount) - amountReceived),
           tableSessions: relatedTableSessions,
           fnbOrders: fnbOrdersWithItems,
         };
