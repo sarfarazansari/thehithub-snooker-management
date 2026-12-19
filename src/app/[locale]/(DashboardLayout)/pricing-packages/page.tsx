@@ -24,9 +24,9 @@ import { PricingPackage } from "@/schema";
 // Helper function to format currency
 const formatCurrency = (amount: number | string) => {
   const num = typeof amount === 'string' ? parseFloat(amount) : amount;
-  return new Intl.NumberFormat('id-ID', {
+  return new Intl.NumberFormat('en-IN', {
     style: 'currency',
-    currency: 'IDR',
+    currency: 'INR',
     minimumFractionDigits: 0
   }).format(num);
 };
