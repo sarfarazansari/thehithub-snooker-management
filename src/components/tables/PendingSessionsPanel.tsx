@@ -10,7 +10,7 @@ type PendingSession = {
 };
 type PricingPackage = { id: string; name: string; category: string; hourlyRate: string | null; perMinuteRate: string | null };
 type Invoice = { id: number; transactionNumber: string; totalAmount: string; status: string; createdAt: string; received: number; outstanding: number };
-type Customer = { id: number; name: string; phone: string | null; sessionCount: number; billed: number; received: number; outstanding: number; invoices: Invoice[] };
+type Customer = { id: number; name: string; phone: string | null; sessionCount: number; billed: number; received: number; outstanding: number; invoices: Invoice[]; receipts: { id: number; receiptNumber: string; amount: string; method: string; receivedAt: string }[] };
 type Preview = { duration: number; packageName: string; rate: number; rateType: string; billableUnits: number; tableCost: number; fnbTotal: number; subtotal: number; tableTax: number; fnbTax: number; taxAmount: number; totalAmount: number };
 
 const localDateTime = (value: string) => {
@@ -39,6 +39,7 @@ export default function PendingSessionsPanel() {
   const [newCustomerName, setNewCustomerName] = useState('');
   const [newCustomerPhone, setNewCustomerPhone] = useState('');
   const [paymentCustomer, setPaymentCustomer] = useState<Customer | null>(null);
+  const [expandedCustomerId, setExpandedCustomerId] = useState<number | null>(null);
   const [receiptAmount, setReceiptAmount] = useState('');
   const [receiptMethod, setReceiptMethod] = useState('cash');
   const [busy, setBusy] = useState(false);
@@ -168,7 +169,7 @@ export default function PendingSessionsPanel() {
   };
 
   const totalPending = pending.length;
-  const customersWithDue = useMemo(() => customers.filter((customer) => customer.outstanding > 0), [customers]);
+  const customersWithHistory = useMemo(() => customers.filter((customer) => customer.sessionCount > 0), [customers]);
 
   return (
     <section className="space-y-4">
@@ -199,15 +200,31 @@ export default function PendingSessionsPanel() {
 
       <div className="rounded-xl border border-lightborder bg-white p-4 dark:border-darkborder dark:bg-darkgray">
         <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
-          <div><h2 className="text-lg font-semibold">Customer balances</h2><p className="text-sm text-bodytext">Outstanding amounts across all finalized sessions.</p></div>
-          <Badge color="info">{customersWithDue.length} customers with due</Badge>
+          <div><h2 className="text-lg font-semibold">Customer ledger</h2><p className="text-sm text-bodytext">Session bills, receipts and outstanding balances.</p></div>
+          <Badge color="info">{customersWithHistory.length} customers with history</Badge>
         </div>
-        {customersWithDue.length === 0 ? <p className="text-sm text-bodytext">No customer balances outstanding.</p> : (
+        {customersWithHistory.length === 0 ? <p className="text-sm text-bodytext">No registered customer transactions yet.</p> : (
           <div className="space-y-2">
-            {customersWithDue.map((customer) => (
-              <div key={customer.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-lightborder p-3 dark:border-darkborder">
-                <div><strong>{customer.name}</strong><p className="text-xs text-bodytext">{customer.phone || 'No phone'} · {customer.sessionCount} billed sessions · Received {money(customer.received)}</p></div>
-                <div className="flex items-center gap-3"><strong>{money(customer.outstanding)} due</strong><Button size="xs" onClick={() => { setPaymentCustomer(customer); setReceiptAmount(String(customer.outstanding)); setError(''); }}>Receive payment</Button></div>
+            {customersWithHistory.map((customer) => (
+              <div key={customer.id} className="rounded-lg border border-lightborder p-3 dark:border-darkborder">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div><strong>{customer.name}</strong><p className="text-xs text-bodytext">{customer.phone || 'No phone'} · {customer.sessionCount} sessions · Billed {money(customer.billed)} · Received {money(customer.received)}</p></div>
+                  <div className="flex items-center gap-3">
+                    <strong>{money(customer.outstanding)} due</strong>
+                    {customer.outstanding > 0 && <Button size="xs" onClick={() => { setPaymentCustomer(customer); setReceiptAmount(String(customer.outstanding)); setError(''); }}>Receive payment</Button>}
+                    <Button size="xs" color="light" onClick={() => setExpandedCustomerId(expandedCustomerId === customer.id ? null : customer.id)}>{expandedCustomerId === customer.id ? 'Hide history' : 'View history'}</Button>
+                  </div>
+                </div>
+                {expandedCustomerId === customer.id && (
+                  <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 border-t pt-3">
+                    <div><p className="text-sm font-semibold mb-2">Session bills</p>
+                      {customer.invoices.map((invoice) => <div key={invoice.id} className="flex justify-between text-xs py-1 border-b border-lightborder dark:border-darkborder"><span>{invoice.transactionNumber} · {new Date(invoice.createdAt).toLocaleDateString('en-IN')}</span><span>{money(Number(invoice.totalAmount))} · Due {money(invoice.outstanding)}</span></div>)}
+                    </div>
+                    <div><p className="text-sm font-semibold mb-2">Receipts</p>
+                      {customer.receipts.length === 0 ? <p className="text-xs text-bodytext">No receipts recorded.</p> : customer.receipts.map((receipt) => <div key={receipt.id} className="flex justify-between text-xs py-1 border-b border-lightborder dark:border-darkborder"><span>{receipt.receiptNumber} · {new Date(receipt.receivedAt).toLocaleDateString('en-IN')} · {receipt.method}</span><strong>{money(Number(receipt.amount))}</strong></div>)}
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>
