@@ -15,8 +15,8 @@ export default function AdminPage() {
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [taxSettings, setTaxSettings] = useState({
     enabled: false,
-    percentage: 11,
-    name: 'PPN',
+    percentage: 0,
+    name: 'GST',
     applyToTables: false,
     applyToFnb: true
   });
