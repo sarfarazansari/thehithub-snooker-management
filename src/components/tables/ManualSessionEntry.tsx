@@ -96,6 +96,7 @@ export default function ManualSessionEntry() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not save offline session');
+      setOpen(false);
       setSuccess(`Session recorded. Bill: ₹${Number(data.billing.totalAmount).toFixed(2)} · Received: ₹${Number(amountReceived || 0).toFixed(2)} · Due: ₹${Math.max(0, Number(data.billing.totalAmount) - Number(amountReceived || 0)).toFixed(2)}`);
       resetForm();
       await loadOptions();
