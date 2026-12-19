@@ -53,6 +53,7 @@ export async function POST(request: NextRequest) {
         const prior = existing.filter((item) => item.paymentId === allocation.paymentId).reduce((sum, item) => sum + Number(item.amount), 0);
         await tx.update(payments).set({
           status: prior + allocation.amount >= Number(invoice.totalAmount) - 0.01 ? 'success' : 'partial',
+          paymentMethod: invoice.paymentMethod && invoice.paymentMethod !== method ? 'multiple' : method,
           updatedAt: new Date(),
         }).where(eq(payments.id, allocation.paymentId));
       }
