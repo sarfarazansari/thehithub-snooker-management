@@ -130,15 +130,15 @@ const StockReport = () => {
     const absAmount = Math.abs(amount);
     
     if (absAmount >= 1000000000) {
-      return `Rp${(amount / 1000000000).toFixed(1)}${tCommon('currency.compact.billion')}`;
+      return `₹${(amount / 1000000000).toFixed(1)}${tCommon('currency.compact.billion')}`;
     } else if (absAmount >= 1000000) {
-      return `Rp${(amount / 1000000).toFixed(1)}${tCommon('currency.compact.million')}`;
+      return `₹${(amount / 1000000).toFixed(1)}${tCommon('currency.compact.million')}`;
     } else if (absAmount >= 1000) {
-      return `Rp${(amount / 1000).toFixed(1)}${tCommon('currency.compact.thousand')}`;
+      return `₹${(amount / 1000).toFixed(1)}${tCommon('currency.compact.thousand')}`;
     } else {
-      return new Intl.NumberFormat('id-ID', {
+      return new Intl.NumberFormat('en-IN', {
         style: 'currency',
-        currency: 'IDR',
+        currency: 'INR',
         minimumFractionDigits: 0,
       }).format(amount);
     }
