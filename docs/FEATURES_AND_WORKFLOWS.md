@@ -394,36 +394,32 @@ Unless noted, the inspected business handlers require a logged-in NextAuth sessi
 
 ## 7. Localization, currency and India readiness
 
-Current locale configuration:
-- Supported locales: id and en.
-- Default locale: en.
-- Locale detection disabled in middleware.
-- Translation dictionaries: messages/id.json and messages/en.json.
+The current THE HIT HUB branch is configured for one application language and Indian currency:
+- Supported locale: `en` only.
+- Default UI language: English.
+- Locale formatting: `en-IN`.
+- Currency code: `INR`; display symbol: ₹.
+- Receipt date/time formatting uses Indian locale; updated receipt output uses `Asia/Kolkata`.
+- The Indonesian translation dictionary and visible language selector have been removed. next-intl remains as the internal message lookup mechanism for the single English dictionary; this does not expose language switching to users.
 
-English default does **not** mean the application is configured for India. Indonesian assumptions remain in multiple layers:
-- Currency formatters in Dashboard, Tables, POS, F&B, Stock, Analytics, Pricing Packages and Transactions use id-ID and IDR.
-- Payment schema defaults currency to IDR.
-- Payment creation and standalone POS payment paths write IDR.
-- Tax defaults use PPN and 11%.
-- Receipt printing explicitly offers Indonesian and English.
-- Seed data contains Indonesian sample staff/customer content.
-- Authentication config has a hard-coded sign-in path beginning /id/, conflicting with English-default routing.
-- Middleware has a comment that still describes Indonesian as the default despite its actual configured default being English.
+New payment creation paths, the payment schema default, test transaction seed path and initial schema migration use INR. Core operational screens and the billing modal format values in INR.
 
-For THE HIT HUB, the target should be consistently en-IN + INR (₹), not just a translation-default change. Currency formatting should be centralized in one shared helper/configuration. GST should be configurable for the club's actual tax treatment; do not blindly replace PPN with GST while assuming a rate.
+Tax fallback is disabled and uses a neutral GST label with a 0% placeholder. No GST rate is assumed or automatically enabled. Confirm the business's applicable GST treatment before enabling tax.
+
+**Existing-data warning:** changing defaults and display formatting does not convert existing database values. Existing payment records may still say IDR; previously entered prices may reflect Indonesian demo values; and saved tax settings may still contain PPN/11%. Review and correct these records/settings before live use. Do not assume an INR label converts an IDR amount.
 
 ## 8. Known gaps and risks
 
 1. **Role-based access is incomplete.** Roles are stored, but API handlers mostly check only for a session.
 2. **Public registration is enabled.** The register route has no authentication check. First-user-admin logic is not a safe long-term public onboarding process.
-3. **Currency is Indonesian in multiple layers.** Locale-file edits will not change IDR formatting or stored payment currency.
+3. **Existing financial data needs review.** The new code defaults to INR, but old payment rows and saved prices are not automatically converted.
 4. **Payment QR is not a live gateway integration.** It is mock Midtrans-shaped data; no verified Indian UPI integration was found.
 5. **Revenue analytics can double count F&B.** Session total cost includes F&B, while analytics separately sums F&B orders.
 6. **Some analytics use mock values.** Sample staff, fixed inventory alerts and average wait time must not be treated as KPIs.
 7. **Inventory is basic.** No purchase/restock ledger; stock deduction can clamp to zero instead of rejecting insufficient stock.
 8. **Multi-step writes are not transactional.** Session end/move, stock deductions and payment linking can partially complete.
 9. **Dashboard start-session payload appears incomplete.** API requires pricingPackageId; dashboard form state does not visibly supply it.
-10. **Tax defaults are legacy Indonesian values.** Tax is disabled by default and named PPN; confirm GST treatment with the business/accounting setup.
+10. **Saved tax settings may be legacy values.** The new fallback is disabled GST, but an existing stored PPN configuration is not overwritten automatically.
 11. **Staff and login users are separate.** Managing a roster member does not create/disable that person's login.
 12. **Data-integrity gaps exist.** Some integer references have no database foreign keys; package defaults lack a unique DB constraint.
 13. **F&B hard deletes exist.** Historical order lines reference menu items; deletion may fail due to FK restrictions or undermine historical display. Deactivation/archive is safer.
@@ -500,7 +496,7 @@ Decide whether snooker operations need table reservations/bookings, hourly block
 
 ## Bottom line
 
-The repository already has a foundation for table sessions, package-based billing, F&B orders, basic stock quantities, consolidated payment records and analytics. It is still Indonesian in several important financial/configuration details, and some reporting/security behavior is not production-safe. The India/THE HIT HUB adaptation should be a coherent configuration and workflow pass, not merely a translation-file edit.
+The repository already has a foundation for table sessions, package-based billing, F&B orders, basic stock quantities, consolidated payment records and analytics. The branch now has English-only UI and INR defaults, but existing data still needs review and some reporting/security behavior is not production-safe. The India/THE HIT HUB adaptation should be a coherent configuration and workflow pass, not merely a translation-file edit.
 
 
 ---
