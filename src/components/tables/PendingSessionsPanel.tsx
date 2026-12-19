@@ -10,7 +10,7 @@ type PendingSession = {
 };
 type PricingPackage = { id: string; name: string; category: string; hourlyRate: string | null; perMinuteRate: string | null };
 type Invoice = { id: number; transactionNumber: string; totalAmount: string; status: string; createdAt: string; received: number; outstanding: number };
-type Customer = { id: number; name: string; phone: string | null; sessionCount: number; billed: number; received: number; outstanding: number; invoices: Invoice[]; receipts: { id: number; receiptNumber: string; amount: string; method: string; receivedAt: string }[] };
+type Customer = { id: number; name: string; phone: string | null; sessionCount: number; billed: number; received: number; outstanding: number; invoices: Invoice[]; sessions: { id: number; tableName: string | null; startTime: string; endTime: string | null; totalCost: string | null; payerName: string | null; payerPhone: string | null }[]; receipts: { id: number; receiptNumber: string; amount: string; method: string; receivedAt: string }[] };
 type Preview = { duration: number; packageName: string; rate: number; rateType: string; billableUnits: number; tableCost: number; fnbTotal: number; subtotal: number; tableTax: number; fnbTax: number; taxAmount: number; totalAmount: number };
 
 const localDateTime = (value: string) => {
@@ -217,7 +217,9 @@ export default function PendingSessionsPanel() {
                 </div>
                 {expandedCustomerId === customer.id && (
                   <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 border-t pt-3">
-                    <div><p className="text-sm font-semibold mb-2">Session bills</p>
+                    <div><p className="text-sm font-semibold mb-2">Session history</p>
+                      {customer.sessions.map((session) => <div key={session.id} className="flex justify-between gap-2 text-xs py-1 border-b border-lightborder dark:border-darkborder"><span>#{session.id} · {session.tableName || 'Table'} · {new Date(session.startTime).toLocaleString('en-IN')} · Payer: {session.payerName || customer.name}</span><strong>{money(Number(session.totalCost || 0))}</strong></div>)}
+                      <p className="text-sm font-semibold mt-3 mb-2">Bills</p>
                       {customer.invoices.map((invoice) => <div key={invoice.id} className="flex justify-between text-xs py-1 border-b border-lightborder dark:border-darkborder"><span>{invoice.transactionNumber} · {new Date(invoice.createdAt).toLocaleDateString('en-IN')}</span><span>{money(Number(invoice.totalAmount))} · Due {money(invoice.outstanding)}</span></div>)}
                     </div>
                     <div><p className="text-sm font-semibold mb-2">Receipts</p>
