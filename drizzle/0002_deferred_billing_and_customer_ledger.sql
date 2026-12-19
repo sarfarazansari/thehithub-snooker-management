@@ -19,14 +19,15 @@ CREATE TABLE IF NOT EXISTS "customers" (
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "payment_receipts" (
   "id" serial PRIMARY KEY,
-  "receipt_number" varchar(50) NOT NULL UNIQUE,
+  "receipt_number" varchar(50) NOT NULL,
   "customer_id" integer,
   "amount" numeric(10,2) NOT NULL,
   "method" varchar(40) NOT NULL,
   "reference" varchar(120),
   "notes" text,
   "received_at" timestamp NOT NULL DEFAULT now(),
-  "created_at" timestamp NOT NULL DEFAULT now()
+  "created_at" timestamp NOT NULL DEFAULT now(),
+  CONSTRAINT "payment_receipts_receipt_number_unique" UNIQUE ("receipt_number")
 );
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "payment_allocations" (
