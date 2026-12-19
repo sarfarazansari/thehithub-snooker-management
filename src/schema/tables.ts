@@ -1,4 +1,4 @@
-import { pgTable, serial, varchar, decimal, boolean, timestamp, integer, uuid } from 'drizzle-orm/pg-core';
+import { pgTable, serial, varchar, decimal, boolean, timestamp, integer, uuid, index } from 'drizzle-orm/pg-core';
 import { pricingPackages } from './pricing-packages';
 import { customers } from './customers';
 
@@ -36,7 +36,10 @@ export const tableSessions = pgTable('table_sessions', {
   sessionRating: integer('session_rating'), // 1-5 customer satisfaction
   fnbOrderCount: integer('fnb_order_count').default(0), // Denormalized for analytics
   createdAt: timestamp('created_at').defaultNow(),
-});
+}, (table) => ({
+  pendingReviewIdx: index('table_sessions_pending_review_idx').on(table.status, table.endTime),
+  customerIdIdx: index('table_sessions_customer_id_idx').on(table.customerId),
+}));
 
 export type Table = typeof tables.$inferSelect;
 export type NewTable = typeof tables.$inferInsert;
