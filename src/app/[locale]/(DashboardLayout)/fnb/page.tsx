@@ -454,9 +454,9 @@ const FnBManagement = () => {
   };
 
   const formatCurrency = (amount: string) => {
-    return new Intl.NumberFormat('id-ID', {
+    return new Intl.NumberFormat('en-IN', {
       style: 'currency',
-      currency: 'IDR',
+      currency: 'INR',
       minimumFractionDigits: 0,
     }).format(parseFloat(amount));
   };
