@@ -102,8 +102,8 @@ const TransactionsPage = () => {
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [taxSettings, setTaxSettings] = useState({
     enabled: false,
-    percentage: 11,
-    name: 'PPN',
+    percentage: 0,
+    name: 'GST',
     applyToTables: false,
     applyToFnb: true
   });
@@ -245,15 +245,15 @@ const TransactionsPage = () => {
   };
 
   const formatCurrency = (amount: string) => {
-    return new Intl.NumberFormat('id-ID', {
+    return new Intl.NumberFormat('en-IN', {
       style: 'currency',
-      currency: 'IDR',
+      currency: 'INR',
       minimumFractionDigits: 0,
     }).format(parseFloat(amount));
   };
 
   const formatDateTime = (dateString: string) => {
-    return new Date(dateString).toLocaleString('id-ID', {
+    return new Date(dateString).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
@@ -331,76 +331,25 @@ const TransactionsPage = () => {
     setShowPrintLanguageModal(true);
   };
 
-  const printReceipt = (payment: Payment, locale: 'en' | 'id') => {
-    const receiptHtml = generateReceiptHTML(payment, locale);
+  const printReceipt = (payment: Payment) => {
+    const receiptHtml = generateReceiptHTML(payment);
     setShowPrintLanguageModal(false);
     printHtml(receiptHtml).catch((error) => {
       console.error('Failed to print receipt', error);
     });
   };
 
-  const generateReceiptHTML = (payment: Payment, locale: 'en' | 'id'): string => {
-    // Get tax label with percentage
-    const taxLabel = taxSettings.enabled ? 
-      `${taxSettings.name} (${taxSettings.percentage}%)` : 
-      (locale === 'id' ? 'Pajak' : 'Tax');
-    
-    // Create a temporary translations object for the selected locale
-    const storeName = storeSettings.store_name || (locale === 'id' ? 'BILLIARD CHALKBOARD' : 'CHALKBOARD BILLIARD');
-    const receiptTranslations = locale === 'id' ? {
-      title: storeName.toUpperCase(),
-      subtitle: 'Struk Pembayaran',
-      transaction: 'Transaksi',
-      date: 'Tanggal',
-      customer: 'Pelanggan',
-      phone: 'Telepon',
-      status: 'Status',
-      tableSessions: 'SESI MEJA',
-      table: 'Meja',
-      minutes: 'mnt',
-      foodBeverage: 'MAKANAN & MINUMAN',
-      notes: 'Catatan',
-      paymentSummary: 'RINGKASAN PEMBAYARAN',
-      tableAmount: 'Biaya Meja',
-      fnbAmount: 'Biaya F&B',
-      discount: 'Diskon',
-      tax: taxLabel,
-      total: 'TOTAL',
-      walkInCustomer: 'Pelanggan Walk-in',
-      thankYou: 'Terima kasih atas kunjungan Anda!',
-      businessName: storeSettings.store_name || 'Billiard Hall ChalkBoard',
-      generated: 'Dicetak',
-      pending: 'TERTUNDA',
-      success: 'BERHASIL',
-      failed: 'GAGAL',
-      cancelled: 'DIBATALKAN'
-    } : {
-      title: storeName.toUpperCase(),
-      subtitle: 'Receipt',
-      transaction: 'Transaction',
-      date: 'Date',
-      customer: 'Customer',
-      phone: 'Phone',
-      status: 'Status',
-      tableSessions: 'TABLE SESSIONS',
-      table: 'Table',
-      minutes: 'min',
-      foodBeverage: 'FOOD & BEVERAGE',
-      notes: 'Notes',
-      paymentSummary: 'PAYMENT SUMMARY',
-      tableAmount: 'Table Amount',
-      fnbAmount: 'F&B Amount',
-      discount: 'Discount',
-      tax: taxLabel,
-      total: 'TOTAL',
-      walkInCustomer: 'Walk-in Customer',
-      thankYou: 'Thank you for visiting!',
-      businessName: storeSettings.store_name || 'ChalkBoard Billiard Hall',
-      generated: 'Generated',
-      pending: 'PENDING',
-      success: 'SUCCESS',
-      failed: 'FAILED',
-      cancelled: 'CANCELLED'
+  const generateReceiptHTML = (payment: Payment): string => {
+    const taxLabel = taxSettings.enabled ? `${taxSettings.name} (${taxSettings.percentage}%)` : 'Tax';
+    const storeName = storeSettings.store_name || 'THE HIT HUB';
+    const receiptTranslations = {
+      title: storeName.toUpperCase(), subtitle: 'Receipt', transaction: 'Transaction', date: 'Date',
+      customer: 'Customer', phone: 'Phone', status: 'Status', tableSessions: 'TABLE SESSIONS',
+      table: 'Table', minutes: 'min', foodBeverage: 'FOOD & BEVERAGE', notes: 'Notes',
+      paymentSummary: 'PAYMENT SUMMARY', tableAmount: 'Table Amount', fnbAmount: 'F&B Amount',
+      discount: 'Discount', tax: taxLabel, total: 'TOTAL', walkInCustomer: 'Walk-in Customer',
+      thankYou: 'Thank you for visiting!', businessName: storeName, generated: 'Generated',
+      pending: 'PENDING', success: 'SUCCESS', failed: 'FAILED', cancelled: 'CANCELLED'
     };
     const customerName = payment.customerName ||
       payment.tableSessions[0]?.customerName ||
@@ -539,7 +488,7 @@ const TransactionsPage = () => {
                   ${session.tableName || `${receiptTranslations.table} ${session.tableId}`}<br>
                   <small>${Math.round(session.actualDuration || session.plannedDuration)} ${receiptTranslations.minutes}</small>
                 </div>
-                <div class="item-price">${new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(parseFloat(session.totalCost || '0'))}</div>
+                <div class="item-price">${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(parseFloat(session.totalCost || '0'))}</div>
               </div>
             `).join('')}
           </div>
@@ -555,7 +504,7 @@ const TransactionsPage = () => {
                     ${item.quantity}x ${item.itemName}
                     ${item.itemDescription ? `<br><small>${item.itemDescription}</small>` : ''}
                   </div>
-                  <div class="item-price">${new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(parseFloat(item.subtotal))}</div>
+                  <div class="item-price">${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(parseFloat(item.subtotal))}</div>
                 </div>
               `).join('')}
               ${order.notes ? `<p><small><em>${receiptTranslations.notes}: ${order.notes}</em></small></p>` : ''}
@@ -568,30 +517,30 @@ const TransactionsPage = () => {
           ${parseFloat(payment.tableAmount) > 0 ? `
             <div class="subtotal-row">
               <span>${receiptTranslations.tableAmount}:</span>
-              <span>${new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(parseFloat(payment.tableAmount))}</span>
+              <span>${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(parseFloat(payment.tableAmount))}</span>
             </div>
           ` : ''}
           ${parseFloat(payment.fnbAmount) > 0 ? `
             <div class="subtotal-row">
               <span>${receiptTranslations.fnbAmount}:</span>
-              <span>${new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(parseFloat(payment.fnbAmount))}</span>
+              <span>${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(parseFloat(payment.fnbAmount))}</span>
             </div>
           ` : ''}
           ${parseFloat(payment.discountAmount) > 0 ? `
             <div class="subtotal-row">
               <span>${receiptTranslations.discount}:</span>
-              <span>-${new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(parseFloat(payment.discountAmount))}</span>
+              <span>-${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(parseFloat(payment.discountAmount))}</span>
             </div>
           ` : ''}
           ${parseFloat(payment.taxAmount) > 0 ? `
             <div class="subtotal-row">
               <span>${receiptTranslations.tax}:</span>
-              <span>${new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(parseFloat(payment.taxAmount))}</span>
+              <span>${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(parseFloat(payment.taxAmount))}</span>
             </div>
           ` : ''}
           <div class="total-row">
             <span>${receiptTranslations.total}:</span>
-            <span>${new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(parseFloat(payment.totalAmount))}</span>
+            <span>${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(parseFloat(payment.totalAmount))}</span>
           </div>
         </div>
 
@@ -599,7 +548,7 @@ const TransactionsPage = () => {
           <p>${receiptTranslations.thankYou}</p>
           ${storeSettings.store_notes ? `<p style="margin-top:4px">${storeSettings.store_notes}</p>` : ''}
           <p>${receiptTranslations.businessName}</p>
-          <p>${receiptTranslations.generated}: ${new Date().toLocaleString(locale === 'id' ? 'id-ID' : 'en-US')}</p>
+          <p>${receiptTranslations.generated}: ${new Date().toLocaleString(locale === 'id' ? 'en-IN' : 'en-US')}</p>
         </div>
       </body>
       </html>
@@ -1345,9 +1294,9 @@ const TransactionsPage = () => {
         </Modal.Footer>
       </Modal>
 
-      {/* Print Language Selection Modal */}
+      {/* Receipt Print Confirmation */}
       <Modal show={showPrintLanguageModal} onClose={() => setShowPrintLanguageModal(false)} size="md">
-        <Modal.Header>{t('Transactions.transactionDetail.printLanguagePrompt')}</Modal.Header>
+        <Modal.Header>Print receipt</Modal.Header>
         <Modal.Body>
           <div className="space-y-4">
             <p className="text-sm text-gray-600 dark:text-gray-400">
@@ -1355,20 +1304,12 @@ const TransactionsPage = () => {
             </p>
             <div className="flex flex-col gap-3">
               <Button
-                color="primary"
-                onClick={() => selectedPayment && printReceipt(selectedPayment, 'id')}
-                className="w-full"
-              >
-                <IconPrinter className="w-4 h-4 mr-2" />
-                {t('Transactions.transactionDetail.printInIndonesian')}
-              </Button>
-              <Button
                 color="secondary"
-                onClick={() => selectedPayment && printReceipt(selectedPayment, 'en')}
+                onClick={() => selectedPayment && printReceipt(selectedPayment)}
                 className="w-full"
               >
                 <IconPrinter className="w-4 h-4 mr-2" />
-                {t('Transactions.transactionDetail.printInEnglish')}
+                Print receipt
               </Button>
             </div>
           </div>
