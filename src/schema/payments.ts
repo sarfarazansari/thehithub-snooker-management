@@ -1,3 +1,4 @@
+import { customers } from './customers';
 import { pgTable, serial, varchar, text, decimal, integer, timestamp, boolean } from 'drizzle-orm/pg-core';
 
 export const payments = pgTable('payments', {
@@ -6,6 +7,7 @@ export const payments = pgTable('payments', {
   transactionNumber: varchar('transaction_number', { length: 50 }).unique().notNull(),
   customerName: varchar('customer_name', { length: 100 }),
   customerPhone: varchar('customer_phone', { length: 20 }),
+  customerId: integer('customer_id').references(() => customers.id),
   tableAmount: decimal('table_amount', { precision: 10, scale: 2 }).default('0'),
   fnbAmount: decimal('fnb_amount', { precision: 10, scale: 2 }).default('0'),
   discountAmount: decimal('discount_amount', { precision: 10, scale: 2 }).default('0'),
@@ -13,7 +15,7 @@ export const payments = pgTable('payments', {
   totalAmount: decimal('total_amount', { precision: 10, scale: 2 }).notNull(),
   paymentMethods: text('payment_methods'), // JSON array for multiple payment types
   staffId: integer('staff_id'), // Will reference staff.id
-  status: varchar('status', { length: 20 }).default('pending'), // pending, success, failed, cancelled
+  status: varchar('status', { length: 20 }).default('pending'), // pending, partial, success, failed, cancelled
   
   // Legacy Midtrans fields (keeping for backward compatibility)
   transactionId: varchar('transaction_id', { length: 100 }).unique(),
