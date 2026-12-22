@@ -202,10 +202,20 @@ const TransactionsPage = () => {
 
     // Search filter
     if (searchTerm) {
+      const query = searchTerm.toLowerCase();
       filtered = filtered.filter(payment =>
-        (payment.transactionId || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (payment.midtransOrderId || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (payment.paymentMethod && payment.paymentMethod.toLowerCase().includes(searchTerm.toLowerCase()))
+        (payment.transactionNumber || '').toLowerCase().includes(query) ||
+        (payment.transactionId || '').toLowerCase().includes(query) ||
+        (payment.midtransOrderId || '').toLowerCase().includes(query) ||
+        (payment.customerName || '').toLowerCase().includes(query) ||
+        (payment.customerPhone || '').toLowerCase().includes(query) ||
+        payment.tableSessions.some((item) =>
+          item.customerName.toLowerCase().includes(query) ||
+          (item.customerPhone || '').toLowerCase().includes(query) ||
+          (item.payerName || '').toLowerCase().includes(query) ||
+          (item.payerPhone || '').toLowerCase().includes(query)
+        ) ||
+        (payment.paymentMethod || '').toLowerCase().includes(query)
       );
     }
 
@@ -755,6 +765,8 @@ const TransactionsPage = () => {
                       {formatCurrency(payment.totalAmount)}
                     </div>
                     <div className="text-xs text-gray-500 space-y-0.5">
+                      <div>Received: {formatCurrency(String(payment.amountReceived || 0))}</div>
+                      <div>Due: {formatCurrency(String(payment.outstandingAmount ?? payment.totalAmount))}</div>
                       {parseFloat(payment.tableAmount) > 0 && (
                         <div>{t('Transactions.table.table')}: {formatCurrency(payment.tableAmount)}</div>
                       )}
@@ -794,7 +806,7 @@ const TransactionsPage = () => {
                           <IconCreditCard className="w-3 h-3" />
                         </Button>
                       )}
-                      {payment.tableSessions.length === 1 && payment.fnbOrders.length === 0 && (
+                      {payment.tableSessions.length === 1 && payment.fnbOrders.length === 0 && Number(payment.fnbAmount) === 0 && (
                         <SnookerTransactionEditor
                           payment={payment}
                           onSaved={async () => {
