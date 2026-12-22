@@ -26,7 +26,6 @@ export default function CustomersPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<Customer | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -95,7 +94,7 @@ export default function CustomersPage() {
             <tbody className="divide-y">{filtered.map((customer) => <tr key={customer.id} className="hover:bg-gray-50 dark:hover:bg-gray-800">
               <td className="px-3 py-3"><p className="font-semibold">{customer.name}</p><p className="text-xs text-gray-500">{customer.phone || "No phone"}</p></td>
               <td className="px-3 py-3">{customer.sessionCount}</td><td className="px-3 py-3 text-right">{money(customer.billed)}</td><td className="px-3 py-3 text-right text-green-600">{money(customer.received)}</td><td className="px-3 py-3 text-right font-semibold">{money(customer.outstanding)}</td>
-              <td className="px-3 py-3 text-right"><Button size="xs" color="light" onClick={() => setSelected(customer)}>View ledger</Button></td>
+              <td className="px-3 py-3 text-right"><Button size="xs" color="light" onClick={() => router.push(`/customers/${customer.id}`)}>View ledger</Button></td>
             </tr>)}</tbody>
           </table></div>
         )}
@@ -106,21 +105,7 @@ export default function CustomersPage() {
         <Modal.Footer><Button onClick={addCustomer} disabled={!name.trim() || saving}>{saving ? "Saving..." : "Save customer"}</Button><Button color="light" onClick={() => setShowAdd(false)}>Cancel</Button></Modal.Footer>
       </Modal>
 
-      <Modal show={!!selected} onClose={() => setSelected(null)} size="7xl">
-        <Modal.Header>{selected?.name} — Customer ledger</Modal.Header>
-        <Modal.Body>{selected && <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800"><p className="text-xs text-gray-500">Billed</p><p className="text-lg font-bold">{money(selected.billed)}</p></div>
-            <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800"><p className="text-xs text-gray-500">Received</p><p className="text-lg font-bold text-green-600">{money(selected.received)}</p></div>
-            <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800"><p className="text-xs text-gray-500">Outstanding</p><p className="text-lg font-bold text-red-600">{money(selected.outstanding)}</p></div>
-            <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800"><p className="text-xs text-gray-500">Snooker sessions</p><p className="text-lg font-bold">{selected.sessionCount}</p></div>
-          </div>
-          <section><h3 className="mb-3 font-semibold">Snooker session history</h3>{selected.sessions.length ? <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="p-2">Date</th><th className="p-2">Table</th><th className="p-2">Status</th><th className="p-2 text-right">Session cost</th></tr></thead><tbody>{selected.sessions.map((s) => <tr key={s.id} className="border-b"><td className="p-2">{dateTime(s.startTime)}</td><td className="p-2">{s.tableName || "—"}</td><td className="p-2"><Badge color={s.status === "completed" ? "success" : "gray"}>{s.status}</Badge></td><td className="p-2 text-right">{money(s.totalCost || 0)}</td></tr>)}</tbody></table></div> : <p className="text-sm text-gray-500">No linked snooker sessions.</p>}</section>
-          <section><h3 className="mb-3 font-semibold">F&B order history</h3>{selected.fnbOrders.length ? <div className="space-y-3">{selected.fnbOrders.map((order) => <div key={order.id} className="rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2"><div><p className="font-semibold">{order.orderNumber} · {order.tableName || "Counter order"}</p><p className="text-xs text-gray-500">{dateTime(order.createdAt)}</p></div><div className="text-right"><Badge color={order.status === "paid" ? "success" : "warning"}>{order.status}</Badge><p className="mt-1 font-semibold">{money(order.total)}</p></div></div><div className="mt-2 text-sm text-gray-600">{order.items.map((item) => <p key={item.id}>{item.itemName || "Item"} × {item.quantity} — {money(item.subtotal)}</p>)}</div></div>)}</div> : <p className="text-sm text-gray-500">No linked F&B orders.</p>}</section>
-          <section><h3 className="mb-3 font-semibold">Bills & payment status</h3>{selected.invoices.length ? <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="p-2">Invoice</th><th className="p-2">Date</th><th className="p-2">Status</th><th className="p-2 text-right">Billed</th><th className="p-2 text-right">Received</th><th className="p-2 text-right">Due</th></tr></thead><tbody>{selected.invoices.map((invoice) => <tr key={invoice.id} className="border-b"><td className="p-2">{invoice.transactionNumber}</td><td className="p-2">{dateTime(invoice.createdAt)}</td><td className="p-2"><Badge color={invoice.outstanding <= 0 ? "success" : invoice.received > 0 ? "warning" : "failure"}>{invoice.outstanding <= 0 ? "Paid" : invoice.received > 0 ? "Partial" : "Unpaid"}</Badge></td><td className="p-2 text-right">{money(invoice.totalAmount)}</td><td className="p-2 text-right">{money(invoice.received)}</td><td className="p-2 text-right">{money(invoice.outstanding)}</td></tr>)}</tbody></table></div> : <p className="text-sm text-gray-500">No linked invoices. Session/F&B entries without a customer-linked invoice are not included in account totals.</p>}</section>
-          <section><h3 className="mb-3 font-semibold">Payment receipts</h3>{selected.receipts.length ? <div className="space-y-2">{selected.receipts.map((receipt) => <div key={receipt.id} className="flex flex-wrap justify-between gap-2 rounded border p-3 text-sm"><div><p className="font-medium">{receipt.receiptNumber} · {receipt.method}</p><p className="text-xs text-gray-500">{dateTime(receipt.receivedAt)}{receipt.reference ? " · " + receipt.reference : ""}</p></div><p className="font-semibold text-green-600">{money(receipt.amount)}</p></div>)}</div> : <p className="text-sm text-gray-500">No receipts recorded.</p>}</section>
-        </div>}</Modal.Body><Modal.Footer><Button color="light" onClick={() => setSelected(null)}>Close</Button></Modal.Footer>
-      </Modal>
+
     </div>
   );
 }
