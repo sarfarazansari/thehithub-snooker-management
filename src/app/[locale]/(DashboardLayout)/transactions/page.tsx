@@ -806,7 +806,7 @@ const TransactionsPage = () => {
                           <IconCreditCard className="w-3 h-3" />
                         </Button>
                       )}
-                      {payment.tableSessions.length === 1 && payment.fnbOrders.length === 0 && Number(payment.fnbAmount) === 0 && (
+                      {payment.tableSessions.length === 1 && payment.fnbOrders.length === 0 && Number(payment.fnbAmount) === 0 && !['cancelled', 'failed'].includes(payment.status) && (
                         <SnookerTransactionEditor
                           payment={payment}
                           onSaved={async () => {
