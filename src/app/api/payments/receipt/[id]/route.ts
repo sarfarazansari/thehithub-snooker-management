@@ -20,13 +20,14 @@ export async function PATCH(
     }
 
     const body = await request.json();
-    const amount = Number(body.amount);
+    const rawAmount = Number(body.amount);
+    const amount = Math.round(rawAmount * 100) / 100;
     const method = String(body.method || "").trim();
     const reference = String(body.reference || "").trim();
     const notes = String(body.notes || "").trim();
     const receivedAt = new Date(body.receivedAt);
 
-    if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(amount * 100) ||
+    if (!Number.isFinite(rawAmount) || !Number.isFinite(amount) || amount <= 0 ||
       !validMethods.has(method) || reference.length > 120 || notes.length > 2000 ||
       !Number.isFinite(receivedAt.getTime()) || receivedAt > new Date()) {
       return NextResponse.json({ error: "Enter a valid amount, payment method, date and reference details." }, { status: 400 });
