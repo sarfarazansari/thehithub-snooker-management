@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
 
     // Fetch receipt allocations once so each invoice exposes its actual paid and due balances.
     const allAllocations = await db.select().from(paymentAllocations);
-    const allReceipts = await db.select().from(paymentReceipts);\n    const allReceipts = await db.select().from(paymentReceipts);
+    const allReceipts = await db.select().from(paymentReceipts);
 
     // Fetch related data for each payment
     const paymentsWithRelations = await Promise.all(
