@@ -60,7 +60,8 @@ export async function GET(request: NextRequest) {
     }
 
     // Fetch receipt allocations once so each invoice exposes its actual paid and due balances.
-    const allAllocations = await db.select().from(paymentAllocations);\n    const allReceipts = await db.select().from(paymentReceipts);
+    const allAllocations = await db.select().from(paymentAllocations);
+    const allReceipts = await db.select().from(paymentReceipts);\n    const allReceipts = await db.select().from(paymentReceipts);
 
     // Fetch related data for each payment
     const paymentsWithRelations = await Promise.all(
@@ -148,6 +149,15 @@ export async function GET(request: NextRequest) {
           ...payment,
           amountReceived,
           outstandingAmount: Math.max(0, Number(payment.totalAmount) - amountReceived),
+          receipts: allReceipts
+            .filter((receipt) => allAllocations.some((allocation) => allocation.receiptId === receipt.id && allocation.paymentId === payment.id))
+            .map((receipt) => ({
+              ...receipt,
+              allocationCount: allAllocations.filter((allocation) => allocation.receiptId === receipt.id).length,
+              allocatedAmount: allAllocations
+                .filter((allocation) => allocation.receiptId === receipt.id && allocation.paymentId === payment.id)
+                .reduce((sum, allocation) => sum + Number(allocation.amount), 0),
+            })),
           tableSessions: relatedTableSessions,
           fnbOrders: fnbOrdersWithItems,
         };
