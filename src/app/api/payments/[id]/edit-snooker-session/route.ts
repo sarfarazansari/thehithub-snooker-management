@@ -88,7 +88,12 @@ export async function PATCH(
 
       const allocations = await tx.select().from(paymentAllocations).where(eq(paymentAllocations.paymentId, paymentId));
       const allocatedAmount = allocations.reduce((sum, allocation) => sum + Number(allocation.amount), 0);
-      const amountReceived = allocatedAmount || (invoice.status === "success" ? Number(invoice.totalAmount) : 0);
+      if (allocations.length === 0 && invoice.status === "partial") throw new Error("LEGACY_PARTIAL_LOCKED");
+      const isLegacyFullyPaid = allocations.length === 0 && invoice.status === "success";
+      const amountReceived = allocatedAmount || (isLegacyFullyPaid ? Number(invoice.totalAmount) : 0);
+      if (isLegacyFullyPaid && Math.abs(totalAmount - Number(invoice.totalAmount)) > 0.01) {
+        throw new Error("LEGACY_SUCCESS_TOTAL_LOCKED");
+      }
       if (amountReceived > 0 && invoice.customerId !== customerId) throw new Error("CUSTOMER_LOCKED");
       if (totalAmount + 0.01 < amountReceived) throw new Error("TOTAL_BELOW_RECEIVED");
 
@@ -143,6 +148,8 @@ export async function PATCH(
       CUSTOMER_NOT_FOUND: { message: "Selected customer does not exist", status: 400 },
       TOTAL_BELOW_RECEIVED: { message: "Revised bill cannot be lower than the amount already received", status: 400 },
       CUSTOMER_LOCKED: { message: "Registered customer cannot be changed after receipts have been recorded. You can still correct the player and payer details.", status: 400 },
+      LEGACY_PARTIAL_LOCKED: { message: "This older partially paid transaction has no receipt allocations. It cannot be edited safely until its payment history is reconciled.", status: 400 },
+      LEGACY_SUCCESS_TOTAL_LOCKED: { message: "This older paid transaction has no receipt allocations. Session details can only be edited if the invoice total stays unchanged.", status: 400 },
     };
     if (errors[code]) return NextResponse.json({ error: errors[code].message }, { status: errors[code].status });
     if (error instanceof Error && error.message.includes("End time")) {
