@@ -81,6 +81,7 @@ export async function GET(request: NextRequest) {
             plannedDuration: tableSessions.plannedDuration,
             actualDuration: tableSessions.actualDuration,
             totalCost: tableSessions.totalCost,
+            pricingPackageId: tableSessions.pricingPackageId,
             status: tableSessions.status,
             sessionRating: tableSessions.sessionRating,
             fnbOrderCount: tableSessions.fnbOrderCount,
