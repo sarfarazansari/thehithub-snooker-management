@@ -21,7 +21,7 @@ The Transactions page supports editing invoices that contain exactly one snooker
 - Registered-customer reassignment is blocked once receipts exist so receipt ownership and customer-ledger history do not become inconsistent. Player and payer text details remain editable.
 - Older partially paid invoices without receipt allocations are blocked because their received amount cannot be reconstructed safely. Older fully paid invoices without allocations can have metadata corrected only when the invoice total remains unchanged.
 
-## Safety
+## Payment receipt editing\n- Eligible snooker transactions show their recorded receipts and provide an Edit receipt action for receipts allocated to exactly one invoice.\n- Editable receipt fields: received amount, payment method, received date/time, reference/UTR, and notes.\n- The receipt amount and its invoice allocation are updated atomically; the invoice's received amount, due balance, and paid/partial status are recalculated.\n- A receipt allocated across multiple invoices is displayed as shared and cannot be edited from this screen, preventing unintended changes to other invoices.\n- Receipt amounts must remain positive and cannot exceed the invoice balance after all other receipts. Receipt deletion, refunds, and allocation reassignment are not supported.\n\n## Safety
 - The API verifies that the session belongs to the invoice and that it is the only linked session.
 - The API rejects cancelled/failed invoices, F&B invoices, mixed invoices, invalid tables/packages/customers, invalid dates, and totals below the amount received.
 - Invoice and session changes are written in one database transaction.
@@ -41,4 +41,4 @@ The Transactions page supports editing invoices that contain exactly one snooker
 - Attempt to change registered customer after a receipt exists; verify it is blocked.
 - Verify F&B-only and mixed transactions do not show the editor and cannot be edited through the endpoint.
 - Verify table status is unchanged after editing.
-- Verify regular session start/end and receipt collection workflows still work.
+- Verify regular session start/end and receipt collection workflows still work.\n- Edit a single-invoice receipt's amount, method, date, reference, and notes; verify receipt history, invoice status, received amount, and due balance.\n- Verify a receipt allocated to multiple invoices is locked and cannot be edited.\n- Attempt to increase a receipt beyond the invoice's available balance; verify the API rejects it.
