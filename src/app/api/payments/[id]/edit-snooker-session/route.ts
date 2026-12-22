@@ -89,6 +89,7 @@ export async function PATCH(
       const allocations = await tx.select().from(paymentAllocations).where(eq(paymentAllocations.paymentId, paymentId));
       const allocatedAmount = allocations.reduce((sum, allocation) => sum + Number(allocation.amount), 0);
       const amountReceived = allocatedAmount || (invoice.status === "success" ? Number(invoice.totalAmount) : 0);
+      if (amountReceived > 0 && invoice.customerId !== customerId) throw new Error("CUSTOMER_LOCKED");
       if (totalAmount + 0.01 < amountReceived) throw new Error("TOTAL_BELOW_RECEIVED");
 
       const nextStatus = amountReceived >= totalAmount - 0.01 ? "success" : amountReceived > 0 ? "partial" : "pending";
@@ -141,6 +142,7 @@ export async function PATCH(
       PACKAGE_NOT_FOUND: { message: "Selected pricing package does not exist", status: 400 },
       CUSTOMER_NOT_FOUND: { message: "Selected customer does not exist", status: 400 },
       TOTAL_BELOW_RECEIVED: { message: "Revised bill cannot be lower than the amount already received", status: 400 },
+      CUSTOMER_LOCKED: { message: "Registered customer cannot be changed after receipts have been recorded. You can still correct the player and payer details.", status: 400 },
     };
     if (errors[code]) return NextResponse.json({ error: errors[code].message }, { status: errors[code].status });
     if (error instanceof Error && error.message.includes("End time")) {
