@@ -34,6 +34,7 @@ type TransactionData = {
   status: string;
   tableSessions: SessionData[];
   fnbOrders: unknown[];
+  receipts?: EditableReceipt[];
 };
 
 type TableOption = { id: number; name: string };
