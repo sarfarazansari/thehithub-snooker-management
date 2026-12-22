@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Badge, Button, Label, Modal, Select, TextInput } from "flowbite-react";
-import { IconEdit } from "@tabler/icons-react";\nimport SnookerReceiptEditor, { type EditableReceipt } from "@/components/transactions/SnookerReceiptEditor";
+import { IconEdit } from "@tabler/icons-react";
+import SnookerReceiptEditor, { type EditableReceipt } from "@/components/transactions/SnookerReceiptEditor";
 
 type SessionData = {
   id: number;
@@ -201,9 +202,12 @@ export default function SnookerTransactionEditor({
 
   return (
     <>
-      <Button color="light" size="sm" onClick={openEditor}>
-        <IconEdit className="w-4 h-4 mr-2" /> Edit snooker session
-      </Button>
+      <div className="space-y-2">
+        <Button color="light" size="sm" onClick={openEditor}>
+          <IconEdit className="w-4 h-4 mr-2" /> Edit snooker session
+        </Button>
+        <SnookerReceiptEditor receipts={payment.receipts || []} onSaved={onSaved} />
+      </div>
       <Modal show={open} onClose={() => !saving && setOpen(false)} size="2xl">
         <Modal.Header>Edit snooker transaction</Modal.Header>
         <Modal.Body>
