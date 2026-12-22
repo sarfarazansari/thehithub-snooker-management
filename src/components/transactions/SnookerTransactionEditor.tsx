@@ -118,7 +118,11 @@ export default function SnookerTransactionEditor({
           taxResponse.ok ? taxResponse.json() : Promise.resolve(null),
         ]);
         if (cancelled) return;
-        setTables(tableRows);
+        setTables(
+          tableRows.some((item: TableOption) => item.id === session.tableId)
+            ? tableRows
+            : [...tableRows, { id: session.tableId, name: session.tableName || `Table ${session.tableId}` }],
+        );
         setPackages(packageRows);
         setCustomers(customerRows);
         if (taxSettings) setTax(taxSettings);
