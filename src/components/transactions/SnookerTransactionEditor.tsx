@@ -203,8 +203,8 @@ export default function SnookerTransactionEditor({
 
   return (
     <>
-      <div className="space-y-2">
-        <Button color="light" size="sm" onClick={openEditor}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button color="light" size="xs" onClick={openEditor}>
           <IconEdit className="w-4 h-4 mr-2" /> Edit snooker session
         </Button>
         <SnookerReceiptEditor receipts={payment.receipts || []} onSaved={onSaved} />
