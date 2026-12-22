@@ -170,7 +170,7 @@ export default function ManualSessionEntry() {
                 <TextInput type="datetime-local" value={endTime} onChange={(e) => setEndTime(e.target.value)} required />
               </div>
               <div>
-                <Label value="Amount received (₹) · optional</Label>
+                <Label value="Amount received (₹) · optional" />
                 <TextInput type="number" min="0" step="0.01" value={amountReceived} onChange={(e) => setAmountReceived(e.target.value)} placeholder="0 if unpaid" />
               </div>
               <div>
