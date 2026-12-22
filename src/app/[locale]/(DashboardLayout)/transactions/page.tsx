@@ -15,6 +15,7 @@ import {
 } from "@tabler/icons-react";
 import DefaultSpinner from "@/components/ui-components/Spinner/DefaultSpinner";
 import { printHtml } from "@/lib/print-html";
+import SnookerTransactionEditor from "@/components/transactions/SnookerTransactionEditor";
 
 interface TableSession {
   id: number;
@@ -22,6 +23,10 @@ interface TableSession {
   tableName: string | null;
   customerName: string;
   customerPhone: string | null;
+  customerId: number | null;
+  payerName: string | null;
+  payerPhone: string | null;
+  pricingPackageId: string | null;
   startTime: string;
   endTime: string | null;
   plannedDuration: number;
@@ -788,6 +793,15 @@ const TransactionsPage = () => {
                         >
                           <IconCreditCard className="w-3 h-3" />
                         </Button>
+                      )}
+                      {payment.tableSessions.length === 1 && payment.fnbOrders.length === 0 && (
+                        <SnookerTransactionEditor
+                          payment={payment}
+                          onSaved={async () => {
+                            await fetchPayments();
+                            showAlert('success', 'Snooker transaction updated successfully.');
+                          }}
+                        />
                       )}
                     </div>
                   </Table.Cell>
