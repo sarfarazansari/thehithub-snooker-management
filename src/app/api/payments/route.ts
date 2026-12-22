@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { payments } from '@/schema/payments';
-import { paymentAllocations } from '@/schema/payment-receipts';
+import { paymentAllocations, paymentReceipts } from '@/schema/payment-receipts';
 import { tableSessions, tables } from '@/schema/tables';
 import { fnbOrders, fnbOrderItems, fnbItems, fnbCategories, staff } from '@/schema/fnb';
 import { eq, and, sql } from 'drizzle-orm';
@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Fetch receipt allocations once so each invoice exposes its actual paid and due balances.
-    const allAllocations = await db.select().from(paymentAllocations);
+    const allAllocations = await db.select().from(paymentAllocations);\n    const allReceipts = await db.select().from(paymentReceipts);
 
     // Fetch related data for each payment
     const paymentsWithRelations = await Promise.all(
