@@ -4,15 +4,18 @@
 Provide one customer view for THE HIT HUB covering snooker sessions, food & beverage orders, invoices, receipts, and outstanding balances.
 
 ## Route and navigation
-- Dashboard route: `/[locale]/customers`
+- Dashboard routes: `/[locale]/customers` and `/[locale]/customers/[id]`
 - Sidebar: Customers under Main.
-- API: `GET /api/customers`, `POST /api/customers`.
+- API: `GET /api/customers`, `GET /api/customers?customerId=<id>`, `POST /api/customers`.
 
 ## Customer list
 - Search by customer name or phone.
 - Add a customer with name and optional phone.
 - Summary: billed, received, outstanding.
 - Per-customer session count and account totals.
+- The customer ledger opens as a dedicated page (`/customers/[id]`), not a modal, so long histories have room to grow.
+- Period filters: this month, last month, last 3 months, last 6 months, calendar year, financial year (April–March), all time, and custom date range.
+- Ledger sections are filtered by their own transaction dates: sessions, F&B orders, invoices, and receipts.
 
 ## Customer detail
 - Snooker session history: date/time, table, status, session cost.
