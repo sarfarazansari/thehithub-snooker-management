@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import CardBox from "@/components/shared/CardBox";
 import { Badge, Button, Modal, TextInput, Label } from "flowbite-react";
-import { IconUsers, IconSearch, IconPlus, IconRefresh, IconReceipt } from "@tabler/icons-react";
+import { IconUsers, IconSearch, IconPlus, IconRefresh } from "@tabler/icons-react";
 import DefaultSpinner from "@/components/ui-components/Spinner/DefaultSpinner";
 
 type Customer = {
@@ -18,7 +18,6 @@ type Customer = {
 };
 
 const money = (value: number | string) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(value || 0));
-const dateTime = (value: string) => new Date(value).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
 
 export default function CustomersPage() {
   const { status } = useSession();
