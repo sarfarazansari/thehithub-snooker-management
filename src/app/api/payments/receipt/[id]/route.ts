@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { payments } from "@/schema/payments";
@@ -78,7 +78,7 @@ export async function PATCH(
       const receiptIds = allInvoiceAllocations.map((item) => item.receiptId);
       const invoiceReceipts = receiptIds.length
         ? await tx.select().from(paymentReceipts)
-            .where(and(...receiptIds.map((id) => eq(paymentReceipts.id, id))))
+            .where(inArray(paymentReceipts.id, receiptIds))
         : [];
       const methods = [...new Set(invoiceReceipts.map((item) => item.id === receiptId ? method : item.method))];
       const paymentMethod = methods.length > 1 ? "multiple" : methods[0] || invoice.paymentMethod;
