@@ -132,7 +132,7 @@ export default function SnookerTransactionEditor({
     }
     void loadOptions();
     return () => { cancelled = true; };
-  }, [open]);
+  }, [open, session.tableId, session.tableName]);
 
   const selectedPackage = packages.find((item) => item.id === packageId);
   const preview = useMemo(
