@@ -5,7 +5,7 @@ import { Sidebar } from "flowbite-react";
 import { Icon } from "@iconify/react";
 import { usePathname } from "next/navigation";
 import { CustomizerContext } from "@/app/context/CustomizerContext";
-import { useTranslations, useLocale } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { Link } from '@/navigation';
 
 interface NavItemsProps {
@@ -13,22 +13,21 @@ interface NavItemsProps {
 }
 const NavItems: React.FC<NavItemsProps> = ({ item }) => {
   const pathname = usePathname();
-  const locale = useLocale();
-  const {setIsMobileSidebar} = useContext(CustomizerContext);
+  const { setIsMobileSidebar } = useContext(CustomizerContext);
   const t = useTranslations();
   const [translatedLabel, setTranslatedLabel] = useState<string | null>(null);
 
   const handleMobileSidebar = () => {
-       setIsMobileSidebar(false)
-  }
+    setIsMobileSidebar(false);
+  };
 
   useEffect(() => {
-    const loadTranslation = async () => {
-      const label = t(`Navigation.${item.name?.toLowerCase().replace(/\s+/g, '') || ''}`);
-      setTranslatedLabel(label);
-    };
-    loadTranslation();
+    const key = item.name?.toLowerCase().replace(/\\s+/g, '') || '';
+    const translationKey = 'Navigation.' + key;
+    // Fall back to the sidebar label instead of throwing for missing messages.
+    setTranslatedLabel(t.has(translationKey) ? t(translationKey) : item.name || '');
   }, [item.name, t]);
+
   return (
     <>
       <Sidebar.Item
@@ -36,9 +35,9 @@ const NavItems: React.FC<NavItemsProps> = ({ item }) => {
         as={Link}
         className={`${
           pathname.includes(item.url)
-            ? "text-white bg-primary rounded-xl  hover:text-white hover:bg-primary dark:hover:text-white shadow-btnshdw active"
-            : "text-link bg-transparent group/link "
-        } `}
+            ? "text-white bg-primary rounded-xl hover:text-white hover:bg-primary dark:hover:text-white shadow-btnshdw active"
+            : "text-link bg-transparent group/link"
+        }`}
       >
         <span onClick={handleMobileSidebar} className="flex gap-3 align-center items-center truncate">
           {item.icon ? (
@@ -49,7 +48,7 @@ const NavItems: React.FC<NavItemsProps> = ({ item }) => {
                 item.url == pathname
                   ? "dark:bg-white rounded-full mx-1.5 group-hover/link:bg-primary !bg-primary h-[6px] w-[6px]"
                   : "h-[6px] w-[6px] bg-black/40 dark:bg-white rounded-full mx-1.5 group-hover/link:bg-primary"
-              } `}
+              }`}
             ></span>
           )}
           <span className="max-w-36 overflow-hidden hide-menu">
