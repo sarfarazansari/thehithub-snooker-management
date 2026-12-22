@@ -38,6 +38,7 @@ export default function SnookerReceiptEditor({
   onSaved: () => void;
 }) {
   const [selected, setSelected] = useState<EditableReceipt | null>(null);
+  const [showReceipts, setShowReceipts] = useState(false);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("cash");
   const [receivedAt, setReceivedAt] = useState("");
@@ -47,6 +48,7 @@ export default function SnookerReceiptEditor({
   const [error, setError] = useState("");
 
   function openEditor(receipt: EditableReceipt) {
+    setShowReceipts(false);
     setSelected(receipt);
     setAmount(String(receipt.allocatedAmount));
     setMethod(receipt.method);
@@ -93,23 +95,35 @@ export default function SnookerReceiptEditor({
 
   return (
     <>
-      <div className="mt-3 rounded-lg border p-3 space-y-3">
-        <div className="font-semibold text-sm">Payment receipts</div>
-        {receipts.map((receipt) => (
-          <div key={receipt.id} className="flex flex-wrap items-center justify-between gap-2 text-sm border-t pt-2">
-            <div>
-              <div className="font-medium">{receipt.receiptNumber} · {money(receipt.allocatedAmount)}</div>
-              <div className="text-xs text-gray-500">
-                {receipt.method.toUpperCase()} · {new Date(receipt.receivedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
+      <Button size="xs" color="light" onClick={() => setShowReceipts(true)}>
+        <IconEdit className="w-3.5 h-3.5 mr-1" /> Payments ({receipts.length})
+      </Button>
+
+      <Modal show={showReceipts} onClose={() => setShowReceipts(false)} size="lg">
+        <Modal.Header>Payment receipts</Modal.Header>
+        <Modal.Body>
+          <div className="divide-y dark:divide-gray-700">
+            {receipts.map((receipt) => (
+              <div key={receipt.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium text-sm break-words">{receipt.receiptNumber}</div>
+                  <div className="text-sm font-semibold">{money(receipt.allocatedAmount)}</div>
+                  <div className="text-xs text-gray-500 dark:text-gray-400">
+                    {receipt.method.toUpperCase()} · {new Date(receipt.receivedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
+                  </div>
+                  {receipt.allocationCount > 1 && <div className="mt-1"><Badge color="warning" size="sm">Shared receipt · editing locked</Badge></div>}
+                </div>
+                <Button size="xs" color="light" disabled={receipt.allocationCount !== 1} onClick={() => openEditor(receipt)}>
+                  <IconEdit className="w-3.5 h-3.5 mr-1" /> Edit
+                </Button>
               </div>
-              {receipt.allocationCount > 1 && <Badge color="warning" size="sm">Shared receipt · editing locked</Badge>}
-            </div>
-            <Button size="xs" color="light" disabled={receipt.allocationCount !== 1} onClick={() => openEditor(receipt)}>
-              <IconEdit className="w-3.5 h-3.5 mr-1" /> Edit receipt
-            </Button>
+            ))}
           </div>
-        ))}
-      </div>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button color="light" onClick={() => setShowReceipts(false)}>Close</Button>
+        </Modal.Footer>
+      </Modal>
 
       <Modal show={!!selected} onClose={() => !saving && setSelected(null)} size="lg">
         <Modal.Header>Edit payment receipt</Modal.Header>
