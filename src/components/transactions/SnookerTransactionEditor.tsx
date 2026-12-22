@@ -225,7 +225,7 @@ export default function SnookerTransactionEditor({
             </div>
             <div>
               <Label htmlFor="edit-session-customer">Registered customer (optional)</Label>
-              <Select id="edit-session-customer" value={customerId} onChange={(event) => {
+              <Select id="edit-session-customer" value={customerId} disabled={received > 0} onChange={(event) => {
                 const value = event.target.value;
                 setCustomerId(value);
                 const customer = customers.find((item) => String(item.id) === value);
@@ -237,6 +237,7 @@ export default function SnookerTransactionEditor({
                 <option value="">Walk-in / no linked customer</option>
                 {customers.map((item) => <option key={item.id} value={item.id}>{item.name}{item.phone ? ` · ${item.phone}` : ""}</option>)}
               </Select>
+              {received > 0 && <p className="mt-1 text-xs text-gray-500">Customer link is locked after a receipt is recorded so payment history remains assigned correctly.</p>}
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div><Label htmlFor="edit-session-player">Player name</Label><TextInput id="edit-session-player" value={customerName} onChange={(event) => setCustomerName(event.target.value)} maxLength={100} required /></div>
