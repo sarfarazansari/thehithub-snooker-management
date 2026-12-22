@@ -19,6 +19,7 @@ The Transactions page supports editing invoices that contain exactly one snooker
 - Invoice status is recalculated as pending, partial, or success from the preserved receipt allocations and revised total.
 - Payment receipt rows and payment allocations are never overwritten or deleted.
 - Registered-customer reassignment is blocked once receipts exist so receipt ownership and customer-ledger history do not become inconsistent. Player and payer text details remain editable.
+- Older partially paid invoices without receipt allocations are blocked because their received amount cannot be reconstructed safely. Older fully paid invoices without allocations can have metadata corrected only when the invoice total remains unchanged.
 
 ## Safety
 - The API verifies that the session belongs to the invoice and that it is the only linked session.
