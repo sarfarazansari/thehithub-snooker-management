@@ -81,7 +81,7 @@ export default function SnookerTransactionEditor({
   payment: TransactionData;
   onSaved: () => void;
 }) {
-  const session = payment.tableSessions[0];
+  const session = payment.tableSessions[0]!;
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
