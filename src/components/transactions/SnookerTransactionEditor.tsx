@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Badge, Button, Label, Modal, Select, TextInput } from "flowbite-react";
-import { IconEdit } from "@tabler/icons-react";
+import { IconEdit } from "@tabler/icons-react";\nimport SnookerReceiptEditor, { type EditableReceipt } from "@/components/transactions/SnookerReceiptEditor";
 
 type SessionData = {
   id: number;
