@@ -24,6 +24,7 @@ type SessionData = {
 type TransactionData = {
   id: number;
   totalAmount: string;
+  discountAmount: string;
   amountReceived?: number;
   outstandingAmount?: number;
   customerName: string | null;
@@ -57,7 +58,7 @@ function toLocalInput(value: string | null) {
   return local.toISOString().slice(0, 16);
 }
 
-function calculatePreview(start: string, end: string, pricing: PackageOption | undefined, tax: TaxSettings) {
+function calculatePreview(start: string, end: string, pricing: PackageOption | undefined, tax: TaxSettings, discountAmount: number) {
   if (!start || !end || !pricing) return null;
   const elapsed = new Date(end).getTime() - new Date(start).getTime();
   if (!Number.isFinite(elapsed) || elapsed <= 0) return null;
@@ -70,7 +71,7 @@ function calculatePreview(start: string, end: string, pricing: PackageOption | u
     : Math.ceil(durationMinutes / 60);
   const tableAmount = units * rate;
   const taxAmount = tax.enabled && tax.applyToTables ? tableAmount * (tax.percentage / 100) : 0;
-  return { durationMinutes, tableAmount, taxAmount, total: tableAmount + taxAmount };
+  return { durationMinutes, tableAmount, taxAmount, discountAmount, total: Math.max(0, tableAmount + taxAmount - discountAmount) };
 }
 
 export default function SnookerTransactionEditor({
@@ -131,8 +132,8 @@ export default function SnookerTransactionEditor({
 
   const selectedPackage = packages.find((item) => item.id === packageId);
   const preview = useMemo(
-    () => calculatePreview(startTime, endTime, selectedPackage, tax),
-    [startTime, endTime, selectedPackage, tax],
+    () => calculatePreview(startTime, endTime, selectedPackage, tax, Number(payment.discountAmount || 0)),
+    [startTime, endTime, selectedPackage, tax, payment.discountAmount],
   );
   const received = Number(payment.amountReceived ?? (payment.status === "success" ? payment.totalAmount : 0));
   const money = (amount: number) => new Intl.NumberFormat("en-IN", {
@@ -250,6 +251,7 @@ export default function SnookerTransactionEditor({
                 <div className="flex justify-between"><span>Duration</span><strong>{preview.durationMinutes} minutes</strong></div>
                 <div className="flex justify-between"><span>Table amount</span><strong>{money(preview.tableAmount)}</strong></div>
                 <div className="flex justify-between"><span>{tax.name} {tax.enabled && tax.applyToTables ? `(${tax.percentage}%)` : ""}</span><strong>{money(preview.taxAmount)}</strong></div>
+                {preview.discountAmount > 0 && <div className="flex justify-between"><span>Existing discount</span><strong>-{money(preview.discountAmount)}</strong></div>}
                 <div className="flex justify-between border-t pt-2 text-base font-bold"><span>Revised total</span><strong>{money(preview.total)}</strong></div>
                 <div className="flex justify-between"><span>Received</span><strong>{money(received)}</strong></div>
                 <div className="flex justify-between"><span>Remaining due</span><strong>{money(Math.max(0, preview.total - received))}</strong></div>
