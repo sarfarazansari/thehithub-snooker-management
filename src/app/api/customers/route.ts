@@ -8,7 +8,7 @@ import { fnbOrders, fnbOrderItems, fnbItems } from '@/schema/fnb';
 import { eq, desc, inArray } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   if (!await auth()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
     const rows = await db.select().from(customers).where(eq(customers.isActive, true)).orderBy(customers.name);
@@ -40,7 +40,9 @@ export async function GET() {
     }).from(fnbOrderItems).leftJoin(fnbItems, eq(fnbOrderItems.itemId, fnbItems.id))
       .where(inArray(fnbOrderItems.orderId, orderIds)) : [];
 
-    return NextResponse.json(rows.map((customer) => {
+    const requestedCustomerId = Number(new URL(request.url).searchParams.get('customerId'));
+    const customerRows = requestedCustomerId > 0 ? rows.filter((customer) => customer.id === requestedCustomerId) : rows;
+    return NextResponse.json(customerRows.map((customer) => {
       const invoiceRows = invoices.filter((invoice) => invoice.customerId === customer.id && invoice.status !== 'cancelled' && invoice.status !== 'failed').map((invoice) => {
         const allocated = allocations.filter((allocation) => allocation.paymentId === invoice.id)
           .reduce((sum, allocation) => sum + Number(allocation.amount), 0);
