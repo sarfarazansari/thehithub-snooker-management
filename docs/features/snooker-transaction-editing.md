@@ -52,6 +52,3 @@ The Transactions page supports editing invoices that contain exactly one snooker
 - Edit a single-invoice receipt's amount, method, date, reference, and notes; verify receipt history, invoice status, received amount, and due balance.
 - Verify a receipt allocated to multiple invoices is locked and cannot be edited.
 - Attempt to increase a receipt beyond the invoice's available balance; verify the API rejects it.
-- Edit a single-invoice receipt's amount, method, date, reference, and notes; verify receipt history, invoice status, received amount, and due balance.
-- Verify a receipt allocated to multiple invoices is locked and cannot be edited.
-- Attempt to increase a receipt beyond the invoice's available balance; verify the API rejects it.
