@@ -2,14 +2,40 @@ export type DeferredPricingPackage = {
   category: string;
   hourlyRate: string | null;
   perMinuteRate: string | null;
+  minimumBillableMinutes?: number | null;
 };
 
 export type SessionCharge = {
   durationMinutes: number;
+  billableDurationMinutes: number;
+  minimumBillableMinutes: number;
   rateType: 'hourly' | 'per_minute';
   rate: number;
   billableUnits: number;
   tableCost: number;
+};
+
+export type BillingAdjustments = {
+  discountAmount?: number | string | null;
+  roundOffAmount?: number | string | null;
+  manualOverrideAmount?: number | string | null;
+  adjustmentReason?: string | null;
+};
+
+export type AdjustedBill = {
+  calculatedAmount: number;
+  discountAmount: number;
+  roundOffAmount: number;
+  manualOverrideAmount: number | null;
+  adjustmentReason: string | null;
+  totalAmount: number;
+};
+
+const toAmount = (value: number | string | null | undefined, field: string): number => {
+  if (value === null || value === undefined || value === '') return 0;
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) throw new Error(`${field} must be a valid amount`);
+  return Math.round((amount + Number.EPSILON) * 100) / 100;
 };
 
 export function calculateSessionCharge(
@@ -23,19 +49,63 @@ export function calculateSessionCharge(
   }
 
   const durationMinutes = Math.max(1, Math.ceil(elapsedMs / 60000));
+  const minimumBillableMinutes = Math.max(0, Math.floor(Number(pricingPackage.minimumBillableMinutes || 0)));
   const rateType = pricingPackage.category === 'per_minute' ? 'per_minute' : 'hourly';
   const rate = Number(rateType === 'per_minute' ? pricingPackage.perMinuteRate : pricingPackage.hourlyRate);
   if (!Number.isFinite(rate) || rate <= 0) throw new Error('Pricing package has no valid rate');
 
+  const billableDurationMinutes = rateType === 'per_minute'
+    ? Math.max(durationMinutes, minimumBillableMinutes)
+    : durationMinutes;
   const billableUnits = rateType === 'per_minute'
-    ? Math.floor(elapsedMs / 60000) + (elapsedMs % 60000 > 30000 ? 1 : 0)
+    ? billableDurationMinutes
     : Math.ceil(durationMinutes / 60);
 
   return {
     durationMinutes,
+    billableDurationMinutes,
+    minimumBillableMinutes,
     rateType,
     rate,
     billableUnits,
-    tableCost: billableUnits * rate,
+    tableCost: Math.round((billableUnits * rate + Number.EPSILON) * 100) / 100,
+  };
+}
+
+export function calculateAdjustedBill(
+  calculatedAmountInput: number,
+  adjustments: BillingAdjustments = {}
+): AdjustedBill {
+  const calculatedAmount = toAmount(calculatedAmountInput, 'Calculated amount');
+  const discountAmount = toAmount(adjustments.discountAmount, 'Discount');
+  const roundOffAmount = toAmount(adjustments.roundOffAmount, 'Round-off');
+  const hasOverride = adjustments.manualOverrideAmount !== null &&
+    adjustments.manualOverrideAmount !== undefined &&
+    adjustments.manualOverrideAmount !== '';
+  const manualOverrideAmount = hasOverride
+    ? toAmount(adjustments.manualOverrideAmount, 'Manual override')
+    : null;
+  const adjustmentReason = String(adjustments.adjustmentReason || '').trim() || null;
+
+  if (calculatedAmount < 0) throw new Error('Calculated amount cannot be negative');
+  if (discountAmount < 0 || discountAmount > calculatedAmount) {
+    throw new Error('Discount must be between zero and the calculated bill');
+  }
+  if (hasOverride && !adjustmentReason) {
+    throw new Error('A reason is required when overriding the final amount');
+  }
+
+  const adjusted = Math.round((calculatedAmount - discountAmount + roundOffAmount + Number.EPSILON) * 100) / 100;
+  if (adjusted < 0) throw new Error('Adjustments cannot make the final bill negative');
+  const totalAmount = manualOverrideAmount === null ? adjusted : manualOverrideAmount;
+  if (totalAmount < 0) throw new Error('Final payable amount cannot be negative');
+
+  return {
+    calculatedAmount,
+    discountAmount,
+    roundOffAmount,
+    manualOverrideAmount,
+    adjustmentReason,
+    totalAmount,
   };
 }
