@@ -7,6 +7,7 @@ export const pricingPackages = pgTable('pricing_packages', {
   category: varchar('category', { length: 50 }).notNull(), // 'hourly' or 'per_minute'
   hourlyRate: decimal('hourly_rate', { precision: 10, scale: 2 }),
   perMinuteRate: decimal('per_minute_rate', { precision: 10, scale: 2 }),
+  minimumBillableMinutes: integer('minimum_billable_minutes'),
   isDefault: boolean('is_default').default(false).notNull(),
   isActive: boolean('is_active').default(true).notNull(),
   sortOrder: decimal('sort_order', { precision: 10, scale: 0 }).default('0'),
