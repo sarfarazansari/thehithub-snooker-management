@@ -72,3 +72,21 @@
 - All code changes are isolated to this feature branch.
 - Do not apply migrations to production. Migration execution is left to the user's local verification/deployment workflow.
 - Do not run database reset, seed, `db:push`, or destructive SQL.
+
+## Implementation status
+
+Implemented on `feat/snooker-billing-rules`:
+
+- Added `minimum_billable_minutes` to pricing packages and exposed it in the package modal/list.
+- Changed per-minute duration rounding to ceiling-to-minute and applied the configured minimum.
+- Added one shared adjustment calculator for fixed discount, signed round-off and optional manual final payable.
+- Require a reason whenever any billing adjustment is applied.
+- Applied the same adjustment calculation to pending-session preview/finalization and manual/offline session entry.
+- Persist calculated amount, discount, round-off, manual override and reason on the invoice.
+- Exposed adjustment breakdown in transaction details and printed receipts.
+- Added unit tests for minimum duration, minute rounding, hourly compatibility and adjustment validation.
+- Added additive migration `0003_snooker_billing_rules.sql` and matching Drizzle journal/snapshot metadata.
+
+### Verification status
+
+The code and migration are committed to the feature branch. Automated tests/build have **not** been run in this remote-editing session. The migration has **not** been applied to any database. Run the test/build locally and inspect the migration against the local database before applying it. Do not run `db:push` or reset/seed the database.
