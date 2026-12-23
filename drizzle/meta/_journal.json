@@ -22,6 +22,13 @@
       "when": 1797681600001,
       "tag": "0002_deferred_billing_and_customer_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798032000000,
+      "tag": "0003_snooker_billing_rules",
+      "breakpoints": true
     }
   ]
 }
