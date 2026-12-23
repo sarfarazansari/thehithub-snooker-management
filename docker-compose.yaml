@@ -1,6 +1,6 @@
 services:
   # Default service (auto mode)
-  chalkboard:
+  thehithub:
     platform: linux/amd64
     build:
       context: .
