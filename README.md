@@ -33,6 +33,20 @@ THE HIT HUB is a web-based management system for running the club's snooker oper
 
 Open http://localhost:3000.
 
+### Run the web app with Docker Compose
+
+Configure the required values in the Compose environment (`.env`), then build and start the web application:
+
+```bash
+docker compose --profile default up --build -d
+```
+
+To stop the application without deleting database volumes:
+
+```bash
+docker compose --profile default down
+```
+
 ## Production deployment
 
 The application is deployed through Vercel and uses the configured Neon PostgreSQL database. Set `NEXT_PUBLIC_APP_URL` to the canonical public application URL when using a custom domain.
