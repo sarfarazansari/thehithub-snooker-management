@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Label, Modal, Select, TextInput } from 'flowbite-react';
 
 type TableOption = { id: number; name: string };
-type PricingPackage = { id: string; name: string; category: string; hourlyRate: string | null; perMinuteRate: string | null };
+type PricingPackage = { id: string; name: string; category: string; hourlyRate: string | null; perMinuteRate: string | null; minimumBillableMinutes?: number | null };
 type Customer = { id: number; name: string; phone: string | null };
 
 function toLocalDateTime(value: Date) {
@@ -143,7 +143,7 @@ export default function ManualSessionEntry() {
                 <Label value="Pricing package" />
                 <Select value={packageId} onChange={(e) => setPackageId(e.target.value)} required>
                   <option value="">Select pricing package</option>
-                  {packages.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.category === 'per_minute' ? `₹${item.perMinuteRate}/min` : `₹${item.hourlyRate}/hour`}</option>)}
+                  {packages.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.category === 'per_minute' ? `₹${item.perMinuteRate}/min${Number(item.minimumBillableMinutes) > 0 ? ` · min ${item.minimumBillableMinutes} min` : ''}` : `₹${item.hourlyRate}/hour`}</option>)}
                 </Select>
               </div>
               <div>
