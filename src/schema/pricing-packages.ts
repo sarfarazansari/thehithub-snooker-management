@@ -1,4 +1,4 @@
-import { pgTable, varchar, uuid, decimal, boolean, timestamp } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, uuid, decimal, boolean, timestamp, integer } from 'drizzle-orm/pg-core';
 
 export const pricingPackages = pgTable('pricing_packages', {
   id: uuid('id').primaryKey().defaultRandom(),
