@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { calculateTax } from "@/lib/tax";
 import { getTaxSettings } from "@/lib/tax-server";
-import { calculateSessionCharge } from "@/lib/deferred-billing";
+import { calculateSessionCharge, calculateAdjustedBill } from "@/lib/deferred-billing";
 import { customers } from "@/schema/customers";
 import { payments } from "@/schema/payments";
 import { paymentAllocations } from "@/schema/payment-receipts";
@@ -83,8 +83,8 @@ export async function PATCH(
       const charge = calculateSessionCharge(startTime, endTime, pricingPackage);
       const taxSettings = await getTaxSettings();
       const taxAmount = calculateTax(charge.tableCost, taxSettings, true);
-      const discountAmount = Number(invoice.discountAmount || 0);
-      const totalAmount = Math.max(0, charge.tableCost + taxAmount - discountAmount);
+      const adjustment = calculateAdjustedBill(charge.tableCost + taxAmount, body);
+      const totalAmount = adjustment.totalAmount;
 
       const allocations = await tx.select().from(paymentAllocations).where(eq(paymentAllocations.paymentId, paymentId));
       const allocatedAmount = allocations.reduce((sum, allocation) => sum + Number(allocation.amount), 0);
@@ -104,6 +104,11 @@ export async function PATCH(
         customerPhone,
         customerId,
         tableAmount: charge.tableCost.toFixed(2),
+        discountAmount: adjustment.discountAmount.toFixed(2),
+        calculatedAmount: adjustment.calculatedAmount.toFixed(2),
+        roundOffAmount: adjustment.roundOffAmount.toFixed(2),
+        manualOverrideAmount: adjustment.manualOverrideAmount === null ? null : adjustment.manualOverrideAmount.toFixed(2),
+        adjustmentReason: adjustment.adjustmentReason,
         taxAmount: taxAmount.toFixed(2),
         totalAmount: totalAmount.toFixed(2),
         amount: totalAmount.toFixed(2),
@@ -152,7 +157,7 @@ export async function PATCH(
       LEGACY_SUCCESS_TOTAL_LOCKED: { message: "This older paid transaction has no receipt allocations. Session details can only be edited if the invoice total stays unchanged.", status: 400 },
     };
     if (errors[code]) return NextResponse.json({ error: errors[code].message }, { status: errors[code].status });
-    if (error instanceof Error && error.message.includes("End time")) {
+    if (error instanceof Error && (error.message.includes("End time") || error.message.includes("Discount") || error.message.includes("Round-off") || error.message.includes("override") || error.message.includes("reason is required") || error.message.includes("negative") || error.message.includes("Calculated amount"))) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
     console.error("Failed to edit snooker transaction:", error);

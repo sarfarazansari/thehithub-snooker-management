@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Badge, Button, Label, Modal, Select, TextInput } from "flowbite-react";
 import { IconEdit } from "@tabler/icons-react";
 import SnookerReceiptEditor, { type EditableReceipt } from "@/components/transactions/SnookerReceiptEditor";
+import { calculateAdjustedBill } from "@/lib/deferred-billing";
 
 type SessionData = {
   id: number;
@@ -26,6 +27,9 @@ type TransactionData = {
   id: number;
   totalAmount: string;
   discountAmount: string;
+  roundOffAmount?: string;
+  manualOverrideAmount?: string | null;
+  adjustmentReason?: string | null;
   amountReceived?: number;
   outstandingAmount?: number;
   customerName: string | null;
@@ -44,6 +48,7 @@ type PackageOption = {
   category: string;
   hourlyRate: string | null;
   perMinuteRate: string | null;
+  minimumBillableMinutes?: number | null;
 };
 type CustomerOption = { id: number; name: string; phone: string | null };
 type TaxSettings = {
@@ -60,7 +65,7 @@ function toLocalInput(value: string | null) {
   return local.toISOString().slice(0, 16);
 }
 
-function calculatePreview(start: string, end: string, pricing: PackageOption | undefined, tax: TaxSettings, discountAmount: number) {
+function calculatePreview(start: string, end: string, pricing: PackageOption | undefined, tax: TaxSettings, adjustments: { discountAmount: string; roundOffAmount: string; manualOverrideAmount: string; adjustmentReason: string }) {
   if (!start || !end || !pricing) return null;
   const elapsed = new Date(end).getTime() - new Date(start).getTime();
   if (!Number.isFinite(elapsed) || elapsed <= 0) return null;
@@ -68,12 +73,16 @@ function calculatePreview(start: string, end: string, pricing: PackageOption | u
   const rateType = pricing.category === "per_minute" ? "per_minute" : "hourly";
   const rate = Number(rateType === "per_minute" ? pricing.perMinuteRate : pricing.hourlyRate);
   if (!Number.isFinite(rate) || rate <= 0) return null;
-  const units = rateType === "per_minute"
-    ? Math.floor(elapsed / 60000) + (elapsed % 60000 > 30000 ? 1 : 0)
-    : Math.ceil(durationMinutes / 60);
+  const billableMinutes = rateType === "per_minute" ? Math.max(durationMinutes, Number(pricing.minimumBillableMinutes || 0)) : durationMinutes;
+  const units = rateType === "per_minute" ? billableMinutes : Math.ceil(durationMinutes / 60);
   const tableAmount = units * rate;
   const taxAmount = tax.enabled && tax.applyToTables ? tableAmount * (tax.percentage / 100) : 0;
-  return { durationMinutes, tableAmount, taxAmount, discountAmount, total: Math.max(0, tableAmount + taxAmount - discountAmount) };
+  try {
+    const adjusted = calculateAdjustedBill(tableAmount + taxAmount, adjustments);
+    return { durationMinutes, billableMinutes, tableAmount, taxAmount, ...adjusted };
+  } catch {
+    return { durationMinutes, billableMinutes, tableAmount, taxAmount, calculatedAmount: tableAmount + taxAmount, discountAmount: Number(adjustments.discountAmount || 0), roundOffAmount: Number(adjustments.roundOffAmount || 0), manualOverrideAmount: adjustments.manualOverrideAmount === "" ? null : Number(adjustments.manualOverrideAmount), adjustmentReason: adjustments.adjustmentReason, totalAmount: -1 };
+  }
 }
 
 export default function SnookerTransactionEditor({
@@ -100,6 +109,10 @@ export default function SnookerTransactionEditor({
   const [payerPhone, setPayerPhone] = useState(session?.payerPhone ?? "");
   const [startTime, setStartTime] = useState(toLocalInput(session?.startTime ?? null));
   const [endTime, setEndTime] = useState(toLocalInput(session?.endTime ?? null));
+  const [discountAmount, setDiscountAmount] = useState(String(payment.discountAmount || "0"));
+  const [roundOffAmount, setRoundOffAmount] = useState(String(payment.roundOffAmount || "0"));
+  const [manualOverrideAmount, setManualOverrideAmount] = useState(payment.manualOverrideAmount == null ? "" : String(payment.manualOverrideAmount));
+  const [adjustmentReason, setAdjustmentReason] = useState(payment.adjustmentReason || "");
 
   useEffect(() => {
     if (!open) return;
@@ -138,8 +151,8 @@ export default function SnookerTransactionEditor({
 
   const selectedPackage = packages.find((item) => item.id === packageId);
   const preview = useMemo(
-    () => calculatePreview(startTime, endTime, selectedPackage, tax, Number(payment.discountAmount || 0)),
-    [startTime, endTime, selectedPackage, tax, payment.discountAmount],
+    () => calculatePreview(startTime, endTime, selectedPackage, tax, { discountAmount, roundOffAmount, manualOverrideAmount, adjustmentReason }),
+    [startTime, endTime, selectedPackage, tax, discountAmount, roundOffAmount, manualOverrideAmount, adjustmentReason],
   );
   const received = Number(payment.amountReceived ?? (payment.status === "success" ? payment.totalAmount : 0));
   const money = (amount: number) => new Intl.NumberFormat("en-IN", {
@@ -157,6 +170,10 @@ export default function SnookerTransactionEditor({
     setPayerPhone(session.payerPhone ?? "");
     setStartTime(toLocalInput(session.startTime));
     setEndTime(toLocalInput(session.endTime));
+    setDiscountAmount(String(payment.discountAmount || "0"));
+    setRoundOffAmount(String(payment.roundOffAmount || "0"));
+    setManualOverrideAmount(payment.manualOverrideAmount == null ? "" : String(payment.manualOverrideAmount));
+    setAdjustmentReason(payment.adjustmentReason || "");
     setOpen(true);
   }
 
@@ -166,7 +183,11 @@ export default function SnookerTransactionEditor({
       setError("Complete all required fields and check the session times.");
       return;
     }
-    if (preview.total + 0.01 < received) {
+    if (preview.totalAmount < 0) {
+      setError("Check discount, round-off, manual amount and adjustment reason.");
+      return;
+    }
+    if (preview.totalAmount + 0.01 < received) {
       setError("The revised bill cannot be lower than the amount already received. Record a refund/adjustment separately.");
       return;
     }
@@ -186,6 +207,10 @@ export default function SnookerTransactionEditor({
           payerPhone: payerPhone.trim(),
           startTime: new Date(startTime).toISOString(),
           endTime: new Date(endTime).toISOString(),
+          discountAmount,
+          roundOffAmount,
+          manualOverrideAmount: manualOverrideAmount === "" ? null : manualOverrideAmount,
+          adjustmentReason,
         }),
       });
       const data = await response.json();
@@ -256,23 +281,33 @@ export default function SnookerTransactionEditor({
               <div><Label htmlFor="edit-session-start">Session start</Label><TextInput id="edit-session-start" type="datetime-local" value={startTime} onChange={(event) => setStartTime(event.target.value)} required /></div>
               <div><Label htmlFor="edit-session-end">Session end</Label><TextInput id="edit-session-end" type="datetime-local" value={endTime} onChange={(event) => setEndTime(event.target.value)} required /></div>
             </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div><Label htmlFor="edit-session-discount">Discount (₹)</Label><TextInput id="edit-session-discount" type="number" min="0" step="0.01" value={discountAmount} onChange={(event) => setDiscountAmount(event.target.value)} /></div>
+              <div><Label htmlFor="edit-session-roundoff">Round-off (₹, +/-)</Label><TextInput id="edit-session-roundoff" type="number" step="0.01" value={roundOffAmount} onChange={(event) => setRoundOffAmount(event.target.value)} /></div>
+              <div><Label htmlFor="edit-session-override">Manual final amount (₹, optional)</Label><TextInput id="edit-session-override" type="number" min="0" step="0.01" value={manualOverrideAmount} onChange={(event) => setManualOverrideAmount(event.target.value)} placeholder="Leave blank to calculate" /></div>
+              {(Number(discountAmount) !== 0 || Number(roundOffAmount) !== 0 || manualOverrideAmount !== "") && <div><Label htmlFor="edit-session-adjustment-reason">Adjustment reason (required)</Label><TextInput id="edit-session-adjustment-reason" value={adjustmentReason} onChange={(event) => setAdjustmentReason(event.target.value)} placeholder="Reason for discount, round-off or override" /></div>}
+            </div>
             {preview && (
               <div className="rounded-lg border p-3 space-y-2 text-sm">
                 <div className="flex justify-between"><span>Duration</span><strong>{preview.durationMinutes} minutes</strong></div>
+                <div className="flex justify-between"><span>Billable duration</span><strong>{preview.billableMinutes} minutes</strong></div>
                 <div className="flex justify-between"><span>Table amount</span><strong>{money(preview.tableAmount)}</strong></div>
                 <div className="flex justify-between"><span>{tax.name} {tax.enabled && tax.applyToTables ? `(${tax.percentage}%)` : ""}</span><strong>{money(preview.taxAmount)}</strong></div>
-                {preview.discountAmount > 0 && <div className="flex justify-between"><span>Existing discount</span><strong>-{money(preview.discountAmount)}</strong></div>}
-                <div className="flex justify-between border-t pt-2 text-base font-bold"><span>Revised total</span><strong>{money(preview.total)}</strong></div>
+                <div className="flex justify-between"><span>Discount</span><strong>-{money(preview.discountAmount)}</strong></div>
+                <div className="flex justify-between"><span>Round-off</span><strong>{money(preview.roundOffAmount)}</strong></div>
+                {preview.manualOverrideAmount !== null && <div className="flex justify-between"><span>Manual override</span><strong>{money(preview.manualOverrideAmount)}</strong></div>}
+                <div className="flex justify-between border-t pt-2 text-base font-bold"><span>Revised total</span><strong>{money(preview.totalAmount)}</strong></div>
                 <div className="flex justify-between"><span>Received</span><strong>{money(received)}</strong></div>
-                <div className="flex justify-between"><span>Remaining due</span><strong>{money(Math.max(0, preview.total - received))}</strong></div>
-                {preview.total + 0.01 < received && <Badge color="failure">Bill cannot be below amount received</Badge>}
+                <div className="flex justify-between"><span>Remaining due</span><strong>{money(Math.max(0, preview.totalAmount - received))}</strong></div>
+                {preview.totalAmount < 0 && <Badge color="failure">Check adjustment values and reason</Badge>}
+                {preview.totalAmount >= 0 && preview.totalAmount + 0.01 < received && <Badge color="failure">Bill cannot be below amount received</Badge>}
               </div>
             )}
             {error && <p className="text-sm text-red-600">{error}</p>}
           </div>
         </Modal.Body>
         <Modal.Footer>
-          <Button color="primary" onClick={save} disabled={saving || !preview || preview.total + 0.01 < received}>
+          <Button color="primary" onClick={save} disabled={saving || !preview || preview.totalAmount < 0 || preview.totalAmount + 0.01 < received || ((Number(discountAmount) !== 0 || Number(roundOffAmount) !== 0 || manualOverrideAmount !== "") && !adjustmentReason.trim())}>
             {saving ? "Saving..." : "Save changes"}
           </Button>
           <Button color="light" onClick={() => setOpen(false)} disabled={saving}>Cancel</Button>
