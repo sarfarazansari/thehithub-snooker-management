@@ -23,7 +23,7 @@ const FullLogo = () => (
         THE HIT HUB
       </span>
       <span className="text-[9px] font-semibold tracking-wider text-[#4f9b34]">
-        SNOOKER CLUB
+        WHERE EVERY HIT HAS A STORY!
       </span>
     </span>
   </Link>
