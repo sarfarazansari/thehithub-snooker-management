@@ -53,7 +53,7 @@ describe('calculateSessionCharge', () => {
 
 describe('calculateAdjustedBill', () => {
   it('applies discount and signed round-off before final payable', () => {
-    expect(calculateAdjustedBill(380, { discountAmount: 30, roundOffAmount: -0.5 }).totalAmount).toBe(349.5);
+    expect(calculateAdjustedBill(380, { discountAmount: 30, roundOffAmount: -0.5, adjustmentReason: 'Customer discount and round-off' }).totalAmount).toBe(349.5);
   });
 
   it('uses a manual override as the final payable and retains adjustment metadata', () => {
