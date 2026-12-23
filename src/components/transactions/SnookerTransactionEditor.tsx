@@ -27,6 +27,9 @@ type TransactionData = {
   id: number;
   totalAmount: string;
   discountAmount: string;
+  roundOffAmount?: string;
+  manualOverrideAmount?: string | null;
+  adjustmentReason?: string | null;
   amountReceived?: number;
   outstandingAmount?: number;
   customerName: string | null;
@@ -107,9 +110,9 @@ export default function SnookerTransactionEditor({
   const [startTime, setStartTime] = useState(toLocalInput(session?.startTime ?? null));
   const [endTime, setEndTime] = useState(toLocalInput(session?.endTime ?? null));
   const [discountAmount, setDiscountAmount] = useState(String(payment.discountAmount || "0"));
-  const [roundOffAmount, setRoundOffAmount] = useState("0");
-  const [manualOverrideAmount, setManualOverrideAmount] = useState("");
-  const [adjustmentReason, setAdjustmentReason] = useState("");
+  const [roundOffAmount, setRoundOffAmount] = useState(String(payment.roundOffAmount || "0"));
+  const [manualOverrideAmount, setManualOverrideAmount] = useState(payment.manualOverrideAmount == null ? "" : String(payment.manualOverrideAmount));
+  const [adjustmentReason, setAdjustmentReason] = useState(payment.adjustmentReason || "");
 
   useEffect(() => {
     if (!open) return;
@@ -168,9 +171,9 @@ export default function SnookerTransactionEditor({
     setStartTime(toLocalInput(session.startTime));
     setEndTime(toLocalInput(session.endTime));
     setDiscountAmount(String(payment.discountAmount || "0"));
-    setRoundOffAmount("0");
-    setManualOverrideAmount("");
-    setAdjustmentReason("");
+    setRoundOffAmount(String(payment.roundOffAmount || "0"));
+    setManualOverrideAmount(payment.manualOverrideAmount == null ? "" : String(payment.manualOverrideAmount));
+    setAdjustmentReason(payment.adjustmentReason || "");
     setOpen(true);
   }
 
@@ -180,7 +183,11 @@ export default function SnookerTransactionEditor({
       setError("Complete all required fields and check the session times.");
       return;
     }
-    if (preview.total + 0.01 < received) {
+    if (preview.totalAmount < 0) {
+      setError("Check discount, round-off, manual amount and adjustment reason.");
+      return;
+    }
+    if (preview.totalAmount + 0.01 < received) {
       setError("The revised bill cannot be lower than the amount already received. Record a refund/adjustment separately.");
       return;
     }
