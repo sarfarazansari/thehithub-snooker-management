@@ -119,7 +119,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       message: 'Session finalized. Amount remains outstanding until a receipt is recorded.',
     }, { status: 201 });
   } catch (error) {
-    if (error instanceof Error && (error.message.includes('Pricing package') || error.message.includes('Discount') || error.message.includes('Round-off') || error.message.includes('override') || error.message.includes('negative') || error.message.includes('Calculated amount'))) {
+    if (error instanceof Error && (error.message.includes('Pricing package') || error.message.includes('Discount') || error.message.includes('Round-off') || error.message.includes('overrid') || error.message.includes('reason is required') || error.message.includes('negative') || error.message.includes('Calculated amount'))) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
     if (error instanceof Error && error.message === 'ALREADY_FINALIZED') {
