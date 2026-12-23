@@ -9,7 +9,7 @@ import { payments } from '@/schema/payments';
 import { paymentAllocations, paymentReceipts } from '@/schema/payment-receipts';
 import { pricingPackages } from '@/schema/pricing-packages';
 import { tables, tableSessions } from '@/schema/tables';
-import { calculateSessionCharge } from '@/lib/deferred-billing';
+import { calculateSessionCharge, calculateAdjustedBill } from '@/lib/deferred-billing';
 
 export async function POST(request: NextRequest) {
   if (!await auth()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -79,7 +79,9 @@ export async function POST(request: NextRequest) {
     const charge = calculateSessionCharge(startTime, endTime, pricingPackage);
     const taxSettings = await getTaxSettings();
     const taxAmount = calculateTax(charge.tableCost, taxSettings, true);
-    const totalAmount = charge.tableCost + taxAmount;
+    const calculatedAmount = charge.tableCost + taxAmount;
+    const adjustment = calculateAdjustedBill(calculatedAmount, body);
+    const totalAmount = adjustment.totalAmount;
     if (amountReceived > totalAmount + 0.01) {
       return NextResponse.json({ error: 'Received amount cannot exceed the session bill' }, { status: 400 });
     }
@@ -95,7 +97,11 @@ export async function POST(request: NextRequest) {
         customerId,
         tableAmount: charge.tableCost.toFixed(2),
         fnbAmount: '0.00',
-        discountAmount: '0.00',
+        discountAmount: adjustment.discountAmount.toFixed(2),
+        calculatedAmount: adjustment.calculatedAmount.toFixed(2),
+        roundOffAmount: adjustment.roundOffAmount.toFixed(2),
+        manualOverrideAmount: adjustment.manualOverrideAmount === null ? null : adjustment.manualOverrideAmount.toFixed(2),
+        adjustmentReason: adjustment.adjustmentReason,
         taxAmount: taxAmount.toFixed(2),
         totalAmount: totalAmount.toFixed(2),
         paymentMethods: amountReceived > 0 ? JSON.stringify([{ type: method, amount: amountReceived }]) : null,
@@ -151,11 +157,11 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       ...created,
-      billing: { duration: charge.durationMinutes, tableCost: charge.tableCost, taxAmount, totalAmount },
+      billing: { duration: charge.durationMinutes, billableDurationMinutes: charge.billableDurationMinutes, minimumBillableMinutes: charge.minimumBillableMinutes, tableCost: charge.tableCost, taxAmount, ...adjustment },
       message: 'Offline snooker session recorded successfully',
     }, { status: 201 });
   } catch (error) {
-    if (error instanceof Error && error.message.includes('End time')) {
+    if (error instanceof Error && (error.message.includes('End time') || error.message.includes('Discount') || error.message.includes('Round-off') || error.message.includes('override') || error.message.includes('negative') || error.message.includes('Calculated amount'))) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
     console.error('Failed to record offline snooker session:', error);
