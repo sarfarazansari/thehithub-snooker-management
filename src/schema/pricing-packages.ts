@@ -1,4 +1,5 @@
-import { pgTable, varchar, uuid, decimal, boolean, timestamp, integer } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { pgTable, varchar, uuid, decimal, boolean, timestamp, integer, check } from 'drizzle-orm/pg-core';
 
 export const pricingPackages = pgTable('pricing_packages', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -13,7 +14,12 @@ export const pricingPackages = pgTable('pricing_packages', {
   sortOrder: decimal('sort_order', { precision: 10, scale: 0 }).default('0'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
-});
+}, (table) => ({
+  minimumBillableMinutesNonnegative: check(
+    'pricing_packages_minimum_billable_minutes_nonnegative',
+    sql`${table.minimumBillableMinutes} IS NULL OR ${table.minimumBillableMinutes} >= 0`
+  ),
+}));
 
 export type PricingPackage = typeof pricingPackages.$inferSelect;
 export type NewPricingPackage = typeof pricingPackages.$inferInsert;
