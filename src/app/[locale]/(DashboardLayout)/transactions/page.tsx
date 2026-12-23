@@ -77,6 +77,10 @@ interface Payment {
   tableAmount: string;
   fnbAmount: string;
   discountAmount: string;
+  calculatedAmount?: string | null;
+  roundOffAmount?: string | null;
+  manualOverrideAmount?: string | null;
+  adjustmentReason?: string | null;
   taxAmount: string;
   currency: string;
   paymentMethod: string | null;
@@ -541,10 +545,28 @@ const TransactionsPage = () => {
               <span>${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(parseFloat(payment.fnbAmount))}</span>
             </div>
           ` : ''}
+          ${payment.calculatedAmount !== null && payment.calculatedAmount !== undefined ? `
+            <div class="subtotal-row">
+              <span>Calculated before adjustments:</span>
+              <span>${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(parseFloat(payment.calculatedAmount))}</span>
+            </div>
+          ` : ''}
           ${parseFloat(payment.discountAmount) > 0 ? `
             <div class="subtotal-row">
               <span>${receiptTranslations.discount}:</span>
               <span>-${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(parseFloat(payment.discountAmount))}</span>
+            </div>
+          ` : ''}
+          ${parseFloat(payment.roundOffAmount || '0') !== 0 ? `
+            <div class="subtotal-row">
+              <span>Round-off:</span>
+              <span>${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(parseFloat(payment.roundOffAmount || '0'))}</span>
+            </div>
+          ` : ''}
+          ${payment.manualOverrideAmount !== null && payment.manualOverrideAmount !== undefined ? `
+            <div class="subtotal-row">
+              <span>Manual final amount:</span>
+              <span>${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(parseFloat(payment.manualOverrideAmount))}</span>
             </div>
           ` : ''}
           ${parseFloat(payment.taxAmount) > 0 ? `
@@ -1238,12 +1260,16 @@ const TransactionsPage = () => {
                       -{formatCurrency(selectedPayment.discountAmount)}
                     </span>
                   </div>
+                  {Number(selectedPayment.roundOffAmount || 0) !== 0 && <div className="flex justify-between"><span>Round-off:</span><span>{formatCurrency(selectedPayment.roundOffAmount || '0')}</span></div>}
+                  {selectedPayment.manualOverrideAmount !== null && selectedPayment.manualOverrideAmount !== undefined && <div className="flex justify-between"><span>Manual final amount:</span><span>{formatCurrency(selectedPayment.manualOverrideAmount)}</span></div>}
+                  {selectedPayment.adjustmentReason && <p className="text-xs text-gray-500">Adjustment reason: {selectedPayment.adjustmentReason}</p>}
                   <div className="flex justify-between">
                     <span>{taxSettings.enabled ? `${taxSettings.name} (${taxSettings.percentage}%)` : t('Transactions.processPayment.tax')}:</span>
                     <span className="font-semibold">
                       {formatCurrency(selectedPayment.taxAmount)}
                     </span>
                   </div>
+                  {selectedPayment.calculatedAmount !== null && selectedPayment.calculatedAmount !== undefined && <div className="flex justify-between border-t pt-2"><span>Calculated before adjustments:</span><strong>{formatCurrency(selectedPayment.calculatedAmount)}</strong></div>}
                   <hr className="my-2" />
                   <div className="flex justify-between text-lg font-bold">
                     <span>{t('Transactions.processPayment.totalAmount')}:</span>

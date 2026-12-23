@@ -35,6 +35,7 @@ export default function PricingPackageModal({
     category: "hourly" as "hourly" | "per_minute",
     hourlyRate: "",
     perMinuteRate: "",
+    minimumBillableMinutes: "",
     isDefault: false,
     isActive: true,
     sortOrder: "0"
@@ -48,6 +49,7 @@ export default function PricingPackageModal({
         category: initialPackage.category as "hourly" | "per_minute",
         hourlyRate: initialPackage.hourlyRate || "",
         perMinuteRate: initialPackage.perMinuteRate || "",
+        minimumBillableMinutes: initialPackage.minimumBillableMinutes ? String(initialPackage.minimumBillableMinutes) : "",
         isDefault: initialPackage.isDefault,
         isActive: initialPackage.isActive,
         sortOrder: initialPackage.sortOrder || "0"
@@ -60,6 +62,7 @@ export default function PricingPackageModal({
         category: "hourly",
         hourlyRate: "",
         perMinuteRate: "",
+        minimumBillableMinutes: "",
         isDefault: false,
         isActive: true,
         sortOrder: "0"
@@ -76,6 +79,7 @@ export default function PricingPackageModal({
         ...formData,
         hourlyRate: formData.category === "hourly" ? formData.hourlyRate : undefined,
         perMinuteRate: formData.category === "per_minute" ? formData.perMinuteRate : undefined,
+        minimumBillableMinutes: formData.category === "per_minute" && formData.minimumBillableMinutes !== "" ? Number(formData.minimumBillableMinutes) : null,
       };
 
       const url = initialPackage 
@@ -187,6 +191,24 @@ export default function PricingPackageModal({
                 required
                 disabled={loading}
               />
+            </div>
+          )}
+
+          {formData.category === "per_minute" && (
+            <div>
+              <Label htmlFor="minimumBillableMinutes">Minimum billable duration (minutes)</Label>
+              <TextInput
+                id="minimumBillableMinutes"
+                type="number"
+                min="0"
+                max="1440"
+                step="1"
+                value={formData.minimumBillableMinutes}
+                onChange={(e) => setFormData({ ...formData, minimumBillableMinutes: e.target.value })}
+                placeholder="e.g. 30 (leave empty for no minimum)"
+                disabled={loading}
+              />
+              <p className="mt-1 text-xs text-gray-500">A shorter session is charged for this minimum duration.</p>
             </div>
           )}
 

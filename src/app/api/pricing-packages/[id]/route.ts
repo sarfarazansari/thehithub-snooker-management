@@ -11,6 +11,7 @@ const updatePackageSchema = z.object({
   description: z.string().max(500).optional(),
   hourlyRate: z.string().optional(),
   perMinuteRate: z.string().optional(),
+  minimumBillableMinutes: z.number().int().min(0).max(1440).nullable().optional(),
   isDefault: z.boolean().optional(),
   isActive: z.boolean().optional(),
   sortOrder: z.string().optional(),
@@ -90,6 +91,7 @@ export async function PUT(
       .update(pricingPackages)
       .set({
         ...validatedData,
+        ...(validatedData.minimumBillableMinutes !== undefined ? { minimumBillableMinutes: existing.category === "per_minute" ? validatedData.minimumBillableMinutes : null } : {}),
         updatedAt: new Date(),
       })
       .where(eq(pricingPackages.id, id))

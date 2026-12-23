@@ -9,7 +9,7 @@ import { eq, and } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 import { getTaxSettings } from '@/lib/tax-server';
 import { calculateTax } from '@/lib/tax';
-import { calculateSessionCharge } from '@/lib/deferred-billing';
+import { calculateSessionCharge, calculateAdjustedBill } from '@/lib/deferred-billing';
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await auth()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -64,7 +64,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const tableTax = calculateTax(tableCost, taxSettings, true);
     const fnbTax = calculateTax(fnbTotal, taxSettings, false);
     const taxAmount = tableTax + fnbTax;
-    const totalAmount = tableCost + fnbTotal + taxAmount;
+    const calculatedAmount = tableCost + fnbTotal + taxAmount;
+    const adjustment = calculateAdjustedBill(calculatedAmount, body);
+    const totalAmount = adjustment.totalAmount;
     const transactionNumber = `TXN-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
     const transactionId = `TXN-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
     const midtransOrderId = `ORDER-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
@@ -78,7 +80,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const [invoice] = await tx.insert(payments).values({
         transactionNumber, transactionId, midtransOrderId, customerName, customerPhone, customerId,
         tableAmount: tableCost.toFixed(2), fnbAmount: fnbTotal.toFixed(2),
-        discountAmount: '0.00', taxAmount: taxAmount.toFixed(2),
+        discountAmount: adjustment.discountAmount.toFixed(2),
+        calculatedAmount: adjustment.calculatedAmount.toFixed(2),
+        roundOffAmount: adjustment.roundOffAmount.toFixed(2),
+        manualOverrideAmount: adjustment.manualOverrideAmount === null ? null : adjustment.manualOverrideAmount.toFixed(2),
+        adjustmentReason: adjustment.adjustmentReason,
+        taxAmount: taxAmount.toFixed(2),
         totalAmount: totalAmount.toFixed(2), paymentMethods: null,
         staffId: target.staffId, status: 'pending',
         amount: totalAmount.toFixed(2), currency: 'INR', paymentMethod: null,
@@ -104,13 +111,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({
       ...created,
       billing: {
-        duration, tableCost, fnbTotal, tableTax, fnbTax, taxAmount, totalAmount,
-        billableUnits: charge.billableUnits, rate: charge.rate, rateType: charge.rateType,
+        duration, billableDurationMinutes: charge.billableDurationMinutes,
+        minimumBillableMinutes: charge.minimumBillableMinutes,
+        tableCost, fnbTotal, tableTax, fnbTax, taxAmount,
+        ...adjustment, billableUnits: charge.billableUnits, rate: charge.rate, rateType: charge.rateType,
       },
       message: 'Session finalized. Amount remains outstanding until a receipt is recorded.',
     }, { status: 201 });
   } catch (error) {
-    if (error instanceof Error && error.message.includes('Pricing package')) {
+    if (error instanceof Error && (error.message.includes('Pricing package') || error.message.includes('Discount') || error.message.includes('Round-off') || error.message.includes('overrid') || error.message.includes('reason is required') || error.message.includes('negative') || error.message.includes('Calculated amount'))) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
     if (error instanceof Error && error.message === 'ALREADY_FINALIZED') {

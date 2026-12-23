@@ -8,17 +8,17 @@ type PendingSession = {
   customerId: number | null; payerName: string | null; payerPhone: string | null;
   startTime: string; endTime: string; actualDuration: number | null; pricingPackageId: string | null;
 };
-type PricingPackage = { id: string; name: string; category: string; hourlyRate: string | null; perMinuteRate: string | null };
+type PricingPackage = { id: string; name: string; category: string; hourlyRate: string | null; perMinuteRate: string | null; minimumBillableMinutes?: number | null };
 type Invoice = { id: number; transactionNumber: string; totalAmount: string; status: string; createdAt: string; received: number; outstanding: number };
 type Customer = { id: number; name: string; phone: string | null; sessionCount: number; billed: number; received: number; outstanding: number; invoices: Invoice[]; sessions: { id: number; tableName: string | null; startTime: string; endTime: string | null; totalCost: string | null; payerName: string | null; payerPhone: string | null }[]; receipts: { id: number; receiptNumber: string; amount: string; method: string; receivedAt: string }[] };
-type Preview = { duration: number; packageName: string; rate: number; rateType: string; billableUnits: number; tableCost: number; fnbTotal: number; subtotal: number; tableTax: number; fnbTax: number; taxAmount: number; totalAmount: number };
+type Preview = { duration: number; billableDurationMinutes: number; minimumBillableMinutes: number; packageName: string; rate: number; rateType: string; billableUnits: number; tableCost: number; fnbTotal: number; subtotal: number; tableTax: number; fnbTax: number; taxAmount: number; calculatedAmount: number; discountAmount: number; roundOffAmount: number; manualOverrideAmount: number | null; adjustmentReason: string | null; totalAmount: number };
 
 const localDateTime = (value: string) => {
   const date = new Date(value);
   const offset = date.getTimezoneOffset() * 60000;
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 };
-const money = (value: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value);
+const money = (value: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(value);
 
 export default function PendingSessionsPanel() {
   const [pending, setPending] = useState<PendingSession[]>([]);
@@ -33,6 +33,10 @@ export default function PendingSessionsPanel() {
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
   const [packageId, setPackageId] = useState('');
+  const [discountAmount, setDiscountAmount] = useState('0');
+  const [roundOffAmount, setRoundOffAmount] = useState('0');
+  const [manualOverrideAmount, setManualOverrideAmount] = useState('');
+  const [adjustmentReason, setAdjustmentReason] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -70,6 +74,7 @@ export default function PendingSessionsPanel() {
     setStartTime(localDateTime(item.startTime));
     setEndTime(localDateTime(item.endTime));
     setPackageId(item.pricingPackageId || '');
+    setDiscountAmount('0'); setRoundOffAmount('0'); setManualOverrideAmount(''); setAdjustmentReason('');
     setPreview(null);
     setError('');
   };
@@ -110,7 +115,7 @@ export default function PendingSessionsPanel() {
     try {
       const response = await fetch(`/api/table-sessions/${selected.id}/preview`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ startTime: new Date(startTime).toISOString(), endTime: new Date(endTime).toISOString(), pricingPackageId: packageId }),
+        body: JSON.stringify({ startTime: new Date(startTime).toISOString(), endTime: new Date(endTime).toISOString(), pricingPackageId: packageId, discountAmount, roundOffAmount, manualOverrideAmount: manualOverrideAmount === '' ? null : manualOverrideAmount, adjustmentReason }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not calculate bill');
@@ -130,6 +135,7 @@ export default function PendingSessionsPanel() {
           startTime: new Date(startTime).toISOString(), endTime: new Date(endTime).toISOString(),
           customerId: customerId || null, customerName: playerName, customerPhone: playerPhone,
           payerName, payerPhone, pricingPackageId: packageId,
+          discountAmount, roundOffAmount, manualOverrideAmount: manualOverrideAmount === '' ? null : manualOverrideAmount, adjustmentReason,
         }),
       });
       const data = await response.json();
@@ -242,7 +248,7 @@ export default function PendingSessionsPanel() {
               <div><Label>Player / customer name</Label><TextInput value={playerName} onChange={(e) => setPlayerName(e.target.value)} /></div>
               <div><Label>Player phone</Label><TextInput value={playerPhone} onChange={(e) => setPlayerPhone(e.target.value)} /></div>
               <div><Label>Registered customer (optional)</Label><Select value={customerId} onChange={(e) => chooseCustomer(e.target.value)}><option value="">Walk-in / unknown</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}{customer.phone ? ` · ${customer.phone}` : ''}</option>)}</Select></div>
-              <div><Label>Pricing package</Label><Select value={packageId} onChange={(e) => { setPackageId(e.target.value); setPreview(null); }}><option value="">Select package</option>{packages.map((pkg) => <option key={pkg.id} value={pkg.id}>{pkg.name}</option>)}</Select></div>
+              <div><Label>Pricing package</Label><Select value={packageId} onChange={(e) => { setPackageId(e.target.value); setPreview(null); }}><option value="">Select package</option>{packages.map((pkg) => <option key={pkg.id} value={pkg.id}>{pkg.name}{pkg.category === 'per_minute' && Number(pkg.minimumBillableMinutes) > 0 ? ` · min ${pkg.minimumBillableMinutes} min` : ''}</option>)}</Select></div>
               <div><Label>Session start</Label><TextInput type="datetime-local" value={startTime} onChange={(e) => { setStartTime(e.target.value); setPreview(null); }} /></div>
               <div><Label>Session end</Label><TextInput type="datetime-local" value={endTime} onChange={(e) => { setEndTime(e.target.value); setPreview(null); }} /></div>
               <div><Label>Payer name (can differ from player)</Label><TextInput value={payerName} onChange={(e) => setPayerName(e.target.value)} /></div>
@@ -256,6 +262,16 @@ export default function PendingSessionsPanel() {
                 <Button size="sm" color="light" disabled={busy || !newCustomerName.trim()} onClick={createCustomer}>Create customer</Button>
               </div>
             </div>
+            <div className="rounded-lg border border-lightborder p-3 dark:border-darkborder">
+              <p className="font-semibold text-sm mb-3">Bill adjustments</p>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div><Label>Discount (₹)</Label><TextInput type="number" min="0" step="0.01" value={discountAmount} onChange={(e) => { setDiscountAmount(e.target.value); setPreview(null); }} /></div>
+                <div><Label>Round-off (₹, +/-)</Label><TextInput type="number" step="0.01" value={roundOffAmount} onChange={(e) => { setRoundOffAmount(e.target.value); setPreview(null); }} /></div>
+                <div><Label>Manual final amount (₹, optional)</Label><TextInput type="number" min="0" step="0.01" value={manualOverrideAmount} onChange={(e) => { setManualOverrideAmount(e.target.value); setPreview(null); }} placeholder="Leave blank to calculate" /></div>
+              </div>
+              {(Number(discountAmount) !== 0 || Number(roundOffAmount) !== 0 || manualOverrideAmount !== '') && <div className="mt-3"><Label>Adjustment reason (required)</Label><TextInput value={adjustmentReason} onChange={(e) => { setAdjustmentReason(e.target.value); setPreview(null); }} placeholder="Reason for discount, round-off or override" /></div>}
+              <p className="text-xs text-bodytext mt-2">Discount is subtracted, round-off is added/subtracted, and manual amount replaces the final payable. Money received is recorded separately.</p>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button color="light" onClick={calculatePreview} disabled={busy || !packageId}>Calculate bill</Button>
               {preview && <Badge color="success">Bill preview ready</Badge>}
@@ -263,12 +279,19 @@ export default function PendingSessionsPanel() {
             {preview && (
               <div className="rounded-lg bg-lightgray p-4 dark:bg-dark">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-                  <div><p className="text-bodytext">Duration</p><strong>{preview.duration} min</strong></div>
+                  <div><p className="text-bodytext">Actual duration</p><strong>{preview.duration} min</strong></div>
+                  <div><p className="text-bodytext">Billable duration</p><strong>{preview.billableDurationMinutes} min</strong></div>
                   <div><p className="text-bodytext">Table charge</p><strong>{money(preview.tableCost)}</strong></div>
                   <div><p className="text-bodytext">F&B</p><strong>{money(preview.fnbTotal)}</strong></div>
                   <div><p className="text-bodytext">Tax</p><strong>{money(preview.taxAmount)}</strong></div>
                 </div>
-                <div className="mt-3 border-t pt-3 flex justify-between text-lg font-bold"><span>Total bill</span><span>{money(preview.totalAmount)}</span></div>
+                <div className="mt-3 space-y-1 border-t pt-3 text-sm">
+                  <div className="flex justify-between"><span>Calculated bill</span><span>{money(preview.calculatedAmount)}</span></div>
+                  <div className="flex justify-between"><span>Discount</span><span>-{money(preview.discountAmount)}</span></div>
+                  <div className="flex justify-between"><span>Round-off</span><span>{money(preview.roundOffAmount)}</span></div>
+                  {preview.manualOverrideAmount !== null && <div className="flex justify-between"><span>Manual override</span><span>{money(preview.manualOverrideAmount)}</span></div>}
+                  <div className="mt-2 flex justify-between border-t pt-2 text-lg font-bold"><span>Final payable</span><span>{money(preview.totalAmount)}</span></div>
+                </div>
               </div>
             )}
             <p className="text-xs text-bodytext">Finalizing creates an unpaid bill. It does not record money received or print a receipt.</p>

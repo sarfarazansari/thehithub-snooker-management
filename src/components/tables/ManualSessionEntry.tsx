@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Label, Modal, Select, TextInput } from 'flowbite-react';
 
 type TableOption = { id: number; name: string };
-type PricingPackage = { id: string; name: string; category: string; hourlyRate: string | null; perMinuteRate: string | null };
+type PricingPackage = { id: string; name: string; category: string; hourlyRate: string | null; perMinuteRate: string | null; minimumBillableMinutes?: number | null };
 type Customer = { id: number; name: string; phone: string | null };
 
 function toLocalDateTime(value: Date) {
@@ -27,6 +27,10 @@ export default function ManualSessionEntry() {
   const [startTime, setStartTime] = useState(() => toLocalDateTime(new Date(Date.now() - 60 * 60 * 1000)));
   const [endTime, setEndTime] = useState(() => toLocalDateTime(new Date()));
   const [amountReceived, setAmountReceived] = useState('');
+  const [discountAmount, setDiscountAmount] = useState('0');
+  const [roundOffAmount, setRoundOffAmount] = useState('0');
+  const [manualOverrideAmount, setManualOverrideAmount] = useState('');
+  const [adjustmentReason, setAdjustmentReason] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -56,6 +60,7 @@ export default function ManualSessionEntry() {
     setStartTime(toLocalDateTime(new Date(Date.now() - 60 * 60 * 1000)));
     setEndTime(toLocalDateTime(new Date()));
     setAmountReceived('');
+    setDiscountAmount('0'); setRoundOffAmount('0'); setManualOverrideAmount(''); setAdjustmentReason('');
     setPaymentMethod('cash');
     setError('');
   };
@@ -92,6 +97,9 @@ export default function ManualSessionEntry() {
           endTime: new Date(endTime).toISOString(),
           amountReceived: amountReceived || 0,
           paymentMethod,
+          discountAmount, roundOffAmount,
+          manualOverrideAmount: manualOverrideAmount === '' ? null : manualOverrideAmount,
+          adjustmentReason,
         }),
       });
       const data = await response.json();
@@ -135,7 +143,7 @@ export default function ManualSessionEntry() {
                 <Label value="Pricing package" />
                 <Select value={packageId} onChange={(e) => setPackageId(e.target.value)} required>
                   <option value="">Select pricing package</option>
-                  {packages.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.category === 'per_minute' ? `₹${item.perMinuteRate}/min` : `₹${item.hourlyRate}/hour`}</option>)}
+                  {packages.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.category === 'per_minute' ? `₹${item.perMinuteRate}/min${Number(item.minimumBillableMinutes) > 0 ? ` · min ${item.minimumBillableMinutes} min` : ''}` : `₹${item.hourlyRate}/hour`}</option>)}
                 </Select>
               </div>
               <div>
@@ -182,12 +190,28 @@ export default function ManualSessionEntry() {
                   <option value="bank_transfer">Bank transfer</option>
                 </Select>
               </div>
+              <div>
+                <Label value="Discount (₹)" />
+                <TextInput type="number" min="0" step="0.01" value={discountAmount} onChange={(e) => setDiscountAmount(e.target.value)} />
+              </div>
+              <div>
+                <Label value="Round-off (₹, +/-)" />
+                <TextInput type="number" step="0.01" value={roundOffAmount} onChange={(e) => setRoundOffAmount(e.target.value)} />
+              </div>
+              <div>
+                <Label value="Manual final amount (₹, optional)" />
+                <TextInput type="number" min="0" step="0.01" value={manualOverrideAmount} onChange={(e) => setManualOverrideAmount(e.target.value)} placeholder="Leave blank to calculate" />
+              </div>
+              {(Number(discountAmount) !== 0 || Number(roundOffAmount) !== 0 || manualOverrideAmount !== '') && <div className="md:col-span-2">
+                <Label value="Adjustment reason (required)" />
+                <TextInput value={adjustmentReason} onChange={(e) => setAdjustmentReason(e.target.value)} placeholder="Reason for discount, round-off or override" />
+              </div>}
             </div>
             <p className="text-xs text-bodytext">The bill is calculated using the selected package and current table-tax settings. This entry creates a completed session and does not occupy the table or include F&amp;B.</p>
           </div>
         </Modal.Body>
         <Modal.Footer>
-          <Button onClick={submit} disabled={busy || !tableId || !packageId || !customerName.trim() || !startTime || !endTime}>{busy ? 'Saving…' : 'Save offline session'}</Button>
+          <Button onClick={submit} disabled={busy || !tableId || !packageId || !customerName.trim() || !startTime || !endTime || ((Number(discountAmount) !== 0 || Number(roundOffAmount) !== 0 || manualOverrideAmount !== '') && !adjustmentReason.trim())}>{busy ? 'Saving…' : 'Save offline session'}</Button>
           <Button color="light" onClick={() => setOpen(false)} disabled={busy}>Cancel</Button>
         </Modal.Footer>
       </Modal>

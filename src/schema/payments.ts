@@ -11,6 +11,10 @@ export const payments = pgTable('payments', {
   tableAmount: decimal('table_amount', { precision: 10, scale: 2 }).default('0'),
   fnbAmount: decimal('fnb_amount', { precision: 10, scale: 2 }).default('0'),
   discountAmount: decimal('discount_amount', { precision: 10, scale: 2 }).default('0'),
+  calculatedAmount: decimal('calculated_amount', { precision: 10, scale: 2 }),
+  roundOffAmount: decimal('round_off_amount', { precision: 10, scale: 2 }).default('0'),
+  manualOverrideAmount: decimal('manual_override_amount', { precision: 10, scale: 2 }),
+  adjustmentReason: text('adjustment_reason'),
   taxAmount: decimal('tax_amount', { precision: 10, scale: 2 }).default('0'),
   totalAmount: decimal('total_amount', { precision: 10, scale: 2 }).notNull(),
   paymentMethods: text('payment_methods'), // JSON array for multiple payment types

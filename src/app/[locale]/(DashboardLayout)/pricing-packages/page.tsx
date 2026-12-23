@@ -214,6 +214,7 @@ export default function PricingPackagesPage() {
                         <IconClock className="h-4 w-4" />
                       )}
                       <span>{t(`categories.${pkg.category}`)}</span>
+                      {pkg.category === "per_minute" && Number(pkg.minimumBillableMinutes) > 0 && <Badge color="info">{pkg.minimumBillableMinutes} min minimum</Badge>}
                     </div>
                   </Table.Cell>
                   <Table.Cell>
