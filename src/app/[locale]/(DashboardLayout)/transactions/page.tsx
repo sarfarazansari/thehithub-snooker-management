@@ -545,6 +545,12 @@ const TransactionsPage = () => {
               <span>${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(parseFloat(payment.fnbAmount))}</span>
             </div>
           ` : ''}
+          ${payment.calculatedAmount !== null && payment.calculatedAmount !== undefined ? `
+            <div class="subtotal-row">
+              <span>Calculated before adjustments:</span>
+              <span>${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(parseFloat(payment.calculatedAmount))}</span>
+            </div>
+          ` : ''}
           ${parseFloat(payment.discountAmount) > 0 ? `
             <div class="subtotal-row">
               <span>${receiptTranslations.discount}:</span>
@@ -1263,6 +1269,7 @@ const TransactionsPage = () => {
                       {formatCurrency(selectedPayment.taxAmount)}
                     </span>
                   </div>
+                  {selectedPayment.calculatedAmount !== null && selectedPayment.calculatedAmount !== undefined && <div className="flex justify-between border-t pt-2"><span>Calculated before adjustments:</span><strong>{formatCurrency(selectedPayment.calculatedAmount)}</strong></div>}
                   <hr className="my-2" />
                   <div className="flex justify-between text-lg font-bold">
                     <span>{t('Transactions.processPayment.totalAmount')}:</span>
