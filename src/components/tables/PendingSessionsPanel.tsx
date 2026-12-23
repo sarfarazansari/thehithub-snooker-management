@@ -269,7 +269,7 @@ export default function PendingSessionsPanel() {
                 <div><Label>Round-off (₹, +/-)</Label><TextInput type="number" step="0.01" value={roundOffAmount} onChange={(e) => { setRoundOffAmount(e.target.value); setPreview(null); }} /></div>
                 <div><Label>Manual final amount (₹, optional)</Label><TextInput type="number" min="0" step="0.01" value={manualOverrideAmount} onChange={(e) => { setManualOverrideAmount(e.target.value); setPreview(null); }} placeholder="Leave blank to calculate" /></div>
               </div>
-              {manualOverrideAmount !== '' && <div className="mt-3"><Label>Override reason (required)</Label><TextInput value={adjustmentReason} onChange={(e) => { setAdjustmentReason(e.target.value); setPreview(null); }} placeholder="Why is the final amount being overridden?" /></div>}
+              {(Number(discountAmount) !== 0 || Number(roundOffAmount) !== 0 || manualOverrideAmount !== '') && <div className="mt-3"><Label>Adjustment reason (required)</Label><TextInput value={adjustmentReason} onChange={(e) => { setAdjustmentReason(e.target.value); setPreview(null); }} placeholder="Reason for discount, round-off or override" /></div>}
               <p className="text-xs text-bodytext mt-2">Discount is subtracted, round-off is added/subtracted, and manual amount replaces the final payable. Money received is recorded separately.</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
