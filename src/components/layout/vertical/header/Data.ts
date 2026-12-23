@@ -10,9 +10,9 @@ interface appsLinkType {
 
 const appsLink: appsLinkType[] = [
   {
-    href: "https://kugie.app/contact",
+    href: "/admin",
     title: "Contact Support",
-    subtext: "Contact us for any questions or support",
+    subtext: "Contact your club administrator for assistance",
     icon: "solar:chat-line-bold-duotone",
     iconbg: "bg-lightprimary",
     iconcolor: "text-primary",

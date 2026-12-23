@@ -93,8 +93,9 @@ const SignIn = () => {
         <CardBox className="max-w-md w-full">
           <div className="text-center mb-8">
             <Logo />
+            <h1 className="mt-3 text-xl font-extrabold tracking-wide text-[#123c24] dark:text-white">THE HIT HUB</h1>
             <p className="text-bodytext mt-2">
-              Billiard Hall Management System
+              Snooker Club Management
             </p>
           </div>
 
