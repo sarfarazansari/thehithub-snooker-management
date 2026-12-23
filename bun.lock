@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "chalkboard.id",
+      "name": "thehithub-snooker-management",
       "dependencies": {
         "@auth/drizzle-adapter": "^1.10.0",
         "@casl/ability": "6.3.3",
