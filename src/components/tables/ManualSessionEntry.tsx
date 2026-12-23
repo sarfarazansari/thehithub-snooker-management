@@ -202,16 +202,16 @@ export default function ManualSessionEntry() {
                 <Label value="Manual final amount (₹, optional)" />
                 <TextInput type="number" min="0" step="0.01" value={manualOverrideAmount} onChange={(e) => setManualOverrideAmount(e.target.value)} placeholder="Leave blank to calculate" />
               </div>
-              {manualOverrideAmount !== '' && <div className="md:col-span-2">
-                <Label value="Override reason (required)" />
-                <TextInput value={adjustmentReason} onChange={(e) => setAdjustmentReason(e.target.value)} placeholder="Why is the final amount being overridden?" />
+              {(Number(discountAmount) !== 0 || Number(roundOffAmount) !== 0 || manualOverrideAmount !== '') && <div className="md:col-span-2">
+                <Label value="Adjustment reason (required)" />
+                <TextInput value={adjustmentReason} onChange={(e) => setAdjustmentReason(e.target.value)} placeholder="Reason for discount, round-off or override" />
               </div>}
             </div>
             <p className="text-xs text-bodytext">The bill is calculated using the selected package and current table-tax settings. This entry creates a completed session and does not occupy the table or include F&amp;B.</p>
           </div>
         </Modal.Body>
         <Modal.Footer>
-          <Button onClick={submit} disabled={busy || !tableId || !packageId || !customerName.trim() || !startTime || !endTime || (manualOverrideAmount !== '' && !adjustmentReason.trim())}>{busy ? 'Saving…' : 'Save offline session'}</Button>
+          <Button onClick={submit} disabled={busy || !tableId || !packageId || !customerName.trim() || !startTime || !endTime || ((Number(discountAmount) !== 0 || Number(roundOffAmount) !== 0 || manualOverrideAmount !== '') && !adjustmentReason.trim())}>{busy ? 'Saving…' : 'Save offline session'}</Button>
           <Button color="light" onClick={() => setOpen(false)} disabled={busy}>Cancel</Button>
         </Modal.Footer>
       </Modal>
