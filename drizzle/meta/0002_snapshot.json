@@ -1226,31 +1226,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
-        },
-        "calculated_amount": {
-          "name": "calculated_amount",
-          "type": "numeric(10, 2)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "round_off_amount": {
-          "name": "round_off_amount",
-          "type": "numeric(10, 2)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'0'"
-        },
-        "manual_override_amount": {
-          "name": "manual_override_amount",
-          "type": "numeric(10, 2)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "adjustment_reason": {
-          "name": "adjustment_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -1454,12 +1429,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "minimum_billable_minutes": {
-          "name": "minimum_billable_minutes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
@@ -1467,12 +1436,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "pricing_packages_minimum_billable_minutes_nonnegative": {
-          "name": "pricing_packages_minimum_billable_minutes_nonnegative",
-          "value": "minimum_billable_minutes IS NULL OR minimum_billable_minutes >= 0"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.customers": {
