@@ -91,8 +91,9 @@ export function calculateAdjustedBill(
   if (discountAmount < 0 || discountAmount > calculatedAmount) {
     throw new Error('Discount must be between zero and the calculated bill');
   }
-  if (hasOverride && !adjustmentReason) {
-    throw new Error('A reason is required when overriding the final amount');
+  const hasAdjustment = discountAmount > 0 || roundOffAmount !== 0 || hasOverride;
+  if (hasAdjustment && !adjustmentReason) {
+    throw new Error('A reason is required when applying billing adjustments');
   }
 
   const adjusted = Math.round((calculatedAmount - discountAmount + roundOffAmount + Number.EPSILON) * 100) / 100;
