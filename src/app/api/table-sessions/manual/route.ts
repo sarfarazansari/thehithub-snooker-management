@@ -161,7 +161,7 @@ export async function POST(request: NextRequest) {
       message: 'Offline snooker session recorded successfully',
     }, { status: 201 });
   } catch (error) {
-    if (error instanceof Error && (error.message.includes('End time') || error.message.includes('Discount') || error.message.includes('Round-off') || error.message.includes('override') || error.message.includes('negative') || error.message.includes('Calculated amount'))) {
+    if (error instanceof Error && (error.message.includes('End time') || error.message.includes('Discount') || error.message.includes('Round-off') || error.message.includes('overrid') || error.message.includes('reason is required') || error.message.includes('negative') || error.message.includes('Calculated amount'))) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
     console.error('Failed to record offline snooker session:', error);
