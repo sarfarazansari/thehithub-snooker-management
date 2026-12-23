@@ -1470,7 +1470,7 @@
       "checkConstraints": {
         "pricing_packages_minimum_billable_minutes_nonnegative": {
           "name": "pricing_packages_minimum_billable_minutes_nonnegative",
-          "value": "minimum_billable_minutes IS NULL OR minimum_billable_minutes >= 0"
+          "value": "\"minimum_billable_minutes\" IS NULL OR \"minimum_billable_minutes\" >= 0"
         }
       },
       "isRLSEnabled": false
