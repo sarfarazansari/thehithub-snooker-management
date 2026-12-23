@@ -1,8 +1,8 @@
 import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js';
-import { drizzle as drizzleNeon } from 'drizzle-orm/neon-http';
+import { drizzle as drizzleNeonServerless } from 'drizzle-orm/neon-serverless';
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
 import postgres from 'postgres';
-import { neon } from '@neondatabase/serverless';
+import { Pool } from '@neondatabase/serverless';
 import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@/schema';
 import { getDeploymentConfig, validateDeploymentConfig } from './deployment-config';
@@ -110,10 +110,11 @@ function createDatabaseConnection() {
     return db;
   }
 
-  // Use serverless connection for Neon or edge runtime
+  // Use Neon Serverless Pool for Neon deployments. Unlike the HTTP driver,
+  // the Pool driver supports interactive transactions required by billing flows.
   if (config.database.useServerless || config.provider === 'neon') {
-    const sql = neon(connectionString!);
-    return drizzleNeon(sql, { schema });
+    const pool = new Pool({ connectionString: connectionString! });
+    return drizzleNeonServerless(pool, { schema });
   }
 
   // Standard PostgreSQL connection for Railway, local, and standard deployments
