@@ -7,7 +7,7 @@ import { eq, and } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 import { getTaxSettings } from '@/lib/tax-server';
 import { calculateTax } from '@/lib/tax';
-import { calculateSessionCharge } from '@/lib/deferred-billing';
+import { calculateSessionCharge, calculateAdjustedBill } from '@/lib/deferred-billing';
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await auth()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -35,13 +35,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const tableTax = calculateTax(tableCost, taxSettings, true);
     const fnbTax = calculateTax(fnbTotal, taxSettings, false);
     const taxAmount = tableTax + fnbTax;
+    const calculatedAmount = tableCost + fnbTotal + taxAmount;
+    const adjusted = calculateAdjustedBill(calculatedAmount, body);
     return NextResponse.json({
-      duration: charge.durationMinutes, packageName: pkg.name, rate: charge.rate, rateType: charge.rateType, billableUnits: charge.billableUnits,
+      duration: charge.durationMinutes, billableDurationMinutes: charge.billableDurationMinutes,
+      minimumBillableMinutes: charge.minimumBillableMinutes, packageName: pkg.name, rate: charge.rate, rateType: charge.rateType, billableUnits: charge.billableUnits,
       tableCost, fnbTotal, subtotal: tableCost + fnbTotal, tableTax, fnbTax,
-      taxAmount, totalAmount: tableCost + fnbTotal + taxAmount,
+      taxAmount, calculatedAmount, ...adjusted,
     });
   } catch (error) {
-    if (error instanceof Error && error.message.includes('Pricing package')) {
+    if (error instanceof Error && (error.message.includes('Pricing package') || error.message.includes('Discount') || error.message.includes('Round-off') || error.message.includes('override') || error.message.includes('negative') || error.message.includes('Calculated amount'))) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
     console.error('Failed to preview session bill:', error);
