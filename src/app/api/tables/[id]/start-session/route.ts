@@ -5,6 +5,7 @@ import { pricingPackages } from '@/schema/pricing-packages';
 import { systemSettings } from '@/schema/settings';
 import { eq, and } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
+import { MAX_SESSION_DURATION_MINUTES } from '@/lib/deferred-billing';
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -23,6 +24,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
     if (mode === 'planned' && (plannedDuration == null || Number.isNaN(Number(plannedDuration)))) {
       return NextResponse.json({ error: 'Planned duration is required for planned mode' }, { status: 400 });
+    }
+    if (mode === 'planned' && (!Number.isInteger(Number(plannedDuration)) || Number(plannedDuration) <= 0 || Number(plannedDuration) > MAX_SESSION_DURATION_MINUTES)) {
+      return NextResponse.json({ error: 'Planned session duration must be between 1 minute and 6 hours' }, { status: 400 });
     }
     if (!pricingPackageId) {
       return NextResponse.json({ error: 'Pricing package is required' }, { status: 400 });

@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { tableSessions } from '@/schema/tables';
 import { eq, and } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
+import { MAX_SESSION_DURATION_MINUTES } from '@/lib/deferred-billing';
 
 export async function PUT(
   request: NextRequest, 
@@ -23,6 +24,10 @@ export async function PUT(
       return NextResponse.json({ 
         error: 'Duration type and actual duration are required' 
       }, { status: 400 });
+    }
+
+    if (!Number.isInteger(actualDuration) || actualDuration <= 0 || actualDuration > MAX_SESSION_DURATION_MINUTES) {
+      return NextResponse.json({ error: 'Session duration must be between 1 minute and 6 hours' }, { status: 400 });
     }
 
     if (!['hourly', 'per_minute'].includes(durationType)) {
