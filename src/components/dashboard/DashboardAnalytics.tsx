@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Badge, Button, Select, TextInput } from 'flowbite-react';
 import {
-  Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 
 type DashboardData = {
@@ -134,16 +134,34 @@ export default function DashboardAnalytics() {
                 <p className="text-xs text-gray-500">Invoices counted once by their associated session business date.</p>
               </div>
               {data.dailyTrend.length ? (
-                <div className="h-64 w-full">
+                <div className="h-72 w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={data.dailyTrend}>
+                    <BarChart data={data.dailyTrend} margin={{ top: 8, right: 8, left: 4, bottom: 4 }} barGap={5}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="date" tickFormatter={dateLabel} tick={{ fontSize: 11 }} />
-                      <YAxis tickFormatter={value => `₹${Number(value).toLocaleString('en-IN')}`} tick={{ fontSize: 11 }} width={78} />
-                      <Tooltip formatter={(value) => money(Number(value))} labelFormatter={label => dateLabel(String(label))} />
-                      <Area type="monotone" dataKey="billed" name="Billed" stroke="#64748b" fill="#94a3b8" fillOpacity={0.18} />
-                      <Area type="monotone" dataKey="collected" name="Collected" stroke="#16a34a" fill="#4ade80" fillOpacity={0.16} />
-                    </AreaChart>
+                      <XAxis
+                        dataKey="date"
+                        tickFormatter={dateLabel}
+                        tick={{ fontSize: 11 }}
+                        tickLine={false}
+                        axisLine={false}
+                        minTickGap={18}
+                      />
+                      <YAxis
+                        tickFormatter={value => Number(value) >= 1000 ? `₹${(Number(value) / 1000).toFixed(Number(value) % 1000 === 0 ? 0 : 1)}k` : `₹${Number(value)}`}
+                        tick={{ fontSize: 11 }}
+                        tickLine={false}
+                        axisLine={false}
+                        width={58}
+                      />
+                      <Tooltip
+                        cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }}
+                        formatter={(value, name) => [money(Number(value)), name]}
+                        labelFormatter={label => dateLabel(String(label))}
+                      />
+                      <Legend verticalAlign="top" height={32} iconType="circle" />
+                      <Bar dataKey="billed" name="Billed" fill="#64748b" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                      <Bar dataKey="collected" name="Collected" fill="#16a34a" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                    </BarChart>
                   </ResponsiveContainer>
                 </div>
               ) : <p className="py-12 text-center text-sm text-gray-500">No invoice activity in this period.</p>}
