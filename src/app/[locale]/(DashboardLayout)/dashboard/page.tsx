@@ -8,15 +8,13 @@ import { Button, Badge, Modal, TextInput, Label, Select, Alert } from "flowbite-
 import Link from "next/link";
 import { 
   IconClock, 
-  IconUsers, 
   IconCoffee, 
-  IconChartBar,
   IconPlayerPlay,
-  IconPlayerStop,
   IconPlus,
   IconCreditCard
 } from "@tabler/icons-react";
 import DefaultSpinner from "@/components/ui-components/Spinner/DefaultSpinner";
+import DashboardAnalytics from "@/components/dashboard/DashboardAnalytics";
 
 interface Table {
   id: number;
@@ -50,17 +48,6 @@ const ChalkBoardDashboard = () => {
   const [selectedTable, setSelectedTable] = useState<Table | null>(null);
   const [billingData, setBillingData] = useState<any>(null);
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-  const [stats, setStats] = useState({
-    totalTables: 0,
-    occupiedTables: 0,
-    availableTables: 0,
-    totalRevenue: 0,
-  });
-  const [dailyStats, setDailyStats] = useState({
-    sessions: { totalRevenue: 0 },
-    fnb: { totalRevenue: 0 }
-  });
-
   // Form state for session modal
   const [sessionData, setSessionData] = useState({
     customerName: '',
@@ -75,20 +62,6 @@ const ChalkBoardDashboard = () => {
     }
   }, [status, router]);
 
-  // Fetch daily stats
-  const fetchDailyStats = async () => {
-    try {
-      const today = new Date().toISOString().split('T')[0];
-      const response = await fetch(`/api/analytics/daily-stats?date=${today}&days=1`);
-      if (response.ok) {
-        const data = await response.json();
-        setDailyStats(data);
-      }
-    } catch (error) {
-      console.error('Failed to fetch daily stats:', error);
-    }
-  };
-
   // Fetch tables data
   const fetchTables = async () => {
     try {
@@ -102,18 +75,6 @@ const ChalkBoardDashboard = () => {
         });
         setTables(sortedTables);
         
-        // Calculate stats
-        const totalTables = data.length;
-        const occupiedTables = data.filter((table: Table) => table.status === 'occupied').length;
-        const availableTables = data.filter((table: Table) => table.status === 'available').length;
-        
-        setStats({
-          totalTables,
-          occupiedTables,
-          availableTables,
-          totalRevenue: 0, // Will be calculated from sessions
-        });
-
         // Fetch current sessions for occupied tables
         data.forEach(async (table: Table) => {
           if (table.status === 'occupied') {
@@ -140,7 +101,6 @@ const ChalkBoardDashboard = () => {
   useEffect(() => {
     if (session) {
       fetchTables();
-      fetchDailyStats();
     }
   }, [session]);
 
@@ -158,7 +118,6 @@ const ChalkBoardDashboard = () => {
     const interval = setInterval(() => {
       if (session) {
         fetchTables();
-        fetchDailyStats();
       }
     }, 30000);
 
@@ -352,64 +311,7 @@ const ChalkBoardDashboard = () => {
         </div>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <CardBox>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-bodytext text-sm">{t('stats.totalTables')}</p>
-              <p className="text-2xl font-bold text-dark dark:text-white">
-                {stats.totalTables}
-              </p>
-            </div>
-            <div className="p-3 bg-lightprimary rounded-lg">
-              <IconChartBar className="w-6 h-6 text-primary" />
-            </div>
-          </div>
-        </CardBox>
-
-        <CardBox>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-bodytext text-sm">{t('stats.occupied')}</p>
-              <p className="text-2xl font-bold text-error">
-                {stats.occupiedTables}
-              </p>
-            </div>
-            <div className="p-3 bg-lighterror rounded-lg">
-              <IconUsers className="w-6 h-6 text-error" />
-            </div>
-          </div>
-        </CardBox>
-
-        <CardBox>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-bodytext text-sm">{t('stats.available')}</p>
-              <p className="text-2xl font-bold text-success">
-                {stats.availableTables}
-              </p>
-            </div>
-            <div className="p-3 bg-lightsuccess rounded-lg">
-              <IconClock className="w-6 h-6 text-success" />
-            </div>
-          </div>
-        </CardBox>
-
-        <CardBox>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-bodytext text-sm">{t('stats.todaysRevenue')}</p>
-              <p className="text-2xl font-bold text-dark dark:text-white">
-                {formatCurrency((dailyStats.sessions.totalRevenue || 0) + (dailyStats.fnb.totalRevenue || 0))}
-              </p>
-            </div>
-            <div className="p-3 bg-lightinfo rounded-lg">
-              <IconCoffee className="w-6 h-6 text-info" />
-            </div>
-          </div>
-        </CardBox>
-      </div>
+      <DashboardAnalytics />
 
       {/* Tables Grid */}
       <CardBox>
