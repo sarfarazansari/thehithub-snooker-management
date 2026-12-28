@@ -108,6 +108,8 @@ export async function GET(request: NextRequest) {
     };
 
     const tableMap = new Map<number, { tableId: number; tableName: string; revenue: number; sessions: number; hours: number }>();
+    const activeTables = await db.select({ id: tables.id, name: tables.name }).from(tables).where(eq(tables.isActive, true));
+    activeTables.forEach(table => tableMap.set(table.id, { tableId: table.id, tableName: table.name, revenue: 0, sessions: 0, hours: 0 }));
     const dailyMap = new Map<string, { date: string; billed: number; collected: number }>();
     for (const row of sessionRows) {
       const name = row.tableName || `Table ${row.tableId}`;
