@@ -151,13 +151,13 @@ export default function DashboardAnalytics() {
 
             <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
               <h3 className="font-semibold text-gray-900 dark:text-white">Customer activity</h3>
-              <p className="mt-1 text-xs text-gray-500">Based on snooker sessions in the selected period.</p>
+              <p className="mt-1 text-xs text-gray-500">Based on snooker sessions; repeat visitors have 2+ sessions in this period.</p>
               <div className="mt-5">
                 <p className="text-sm text-gray-500">Unique customers</p>
                 <p className="text-3xl font-bold text-gray-900 dark:text-white">{data.customerActivity.uniqueCustomers}</p>
               </div>
               <div className="mt-4 border-t border-gray-100 pt-4 dark:border-gray-700">
-                <p className="text-sm text-gray-500">Returning customers</p>
+                <p className="text-sm text-gray-500">Repeat visitors</p>
                 <p className="text-2xl font-semibold text-green-600">{data.customerActivity.returningCustomers}</p>
               </div>
             </div>
