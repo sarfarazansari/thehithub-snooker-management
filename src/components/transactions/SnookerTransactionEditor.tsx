@@ -58,19 +58,42 @@ type TaxSettings = {
   applyToTables: boolean;
 };
 
+const APP_TIME_ZONE = "Asia/Kolkata";
+const INDIA_UTC_OFFSET_MINUTES = 330;
+
+// datetime-local values have no timezone. Interpret them in the app's configured
+// timezone rather than the browser/device timezone, then persist the UTC instant.
+function fromLocalInput(value: string) {
+  const match = /^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2})$/.exec(value);
+  if (!match) return new Date(Number.NaN);
+  const [, year, month, day, hour, minute] = match;
+  return new Date(
+    Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute))
+      - INDIA_UTC_OFFSET_MINUTES * 60_000,
+  );
+}
+
 function toLocalInput(value: string | null) {
   if (!value) return "";
-  const date = new Date(value);
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 16);
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: APP_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(value));
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
 }
 
 function calculatePreview(start: string, end: string, pricing: PackageOption | undefined, tax: TaxSettings, adjustments: { discountAmount: string; roundOffAmount: string; manualOverrideAmount: string; adjustmentReason: string }) {
   if (!start || !end || !pricing) return null;
   try {
     const charge = calculateSessionCharge(
-      new Date(start),
-      new Date(end),
+      fromLocalInput(start),
+      fromLocalInput(end),
       pricing,
     );
     const taxAmount = tax.enabled && tax.applyToTables
@@ -219,8 +242,8 @@ export default function SnookerTransactionEditor({
           customerPhone: customerPhone.trim(),
           payerName: payerName.trim(),
           payerPhone: payerPhone.trim(),
-          startTime: new Date(startTime).toISOString(),
-          endTime: new Date(endTime).toISOString(),
+          startTime: fromLocalInput(startTime).toISOString(),
+          endTime: fromLocalInput(endTime).toISOString(),
           discountAmount,
           roundOffAmount,
           manualOverrideAmount: manualOverrideAmount === "" ? null : manualOverrideAmount,
