@@ -59,7 +59,11 @@ export default function DashboardAnalytics() {
     }
   };
 
-  useEffect(() => { fetchData(); }, [from, to]);
+  useEffect(() => {
+    fetchData();
+    const refreshInterval = window.setInterval(() => { fetchData(); }, 30000);
+    return () => window.clearInterval(refreshInterval);
+  }, [from, to]);
 
   const selectedTable = useMemo(
     () => data?.tableRevenue.find(table => String(table.tableId) === tableId),
