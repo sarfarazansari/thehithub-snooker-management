@@ -4,7 +4,7 @@ import { payments } from '@/schema/payments';
 import { paymentAllocations, paymentReceipts } from '@/schema/payment-receipts';
 import { tableSessions, tables } from '@/schema/tables';
 import { fnbOrders, fnbOrderItems, fnbItems, fnbCategories, staff } from '@/schema/fnb';
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, sql, getTableColumns } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 
 export async function GET(request: NextRequest) {
@@ -20,9 +20,16 @@ export async function GET(request: NextRequest) {
     const orderId = searchParams.get('orderId');
 
     let paymentsList: any[];
+    // These columns are PostgreSQL `timestamp without time zone` values stored as India local wall time.
+    // Format them in SQL so the Node runtime cannot reinterpret them using its own timezone.
+    const paymentColumns = {
+      ...getTableColumns(payments),
+      createdAt: sql<string>`to_char(${payments.createdAt}, 'YYYY-MM-DD\"T\"HH24:MI:SS') || '+05:30'`,
+      updatedAt: sql<string>`to_char(${payments.updatedAt}, 'YYYY-MM-DD\"T\"HH24:MI:SS') || '+05:30'`,
+    };
     
     if (status) {
-      paymentsList = await db.select().from(payments)
+      paymentsList = await db.select(paymentColumns).from(payments)
         .where(eq(payments.status, status))
         .orderBy(payments.createdAt);
     } else if (sessionId) {
@@ -77,8 +84,8 @@ export async function GET(request: NextRequest) {
             customerId: tableSessions.customerId,
             payerName: tableSessions.payerName,
             payerPhone: tableSessions.payerPhone,
-            startTime: tableSessions.startTime,
-            endTime: tableSessions.endTime,
+            startTime: sql<string>`to_char(${tableSessions.startTime}, 'YYYY-MM-DD\"T\"HH24:MI:SS') || '+05:30'`,
+            endTime: sql<string | null>`CASE WHEN ${tableSessions.endTime} IS NULL THEN NULL ELSE to_char(${tableSessions.endTime}, 'YYYY-MM-DD\"T\"HH24:MI:SS') || '+05:30' END`,
             plannedDuration: tableSessions.plannedDuration,
             actualDuration: tableSessions.actualDuration,
             totalCost: tableSessions.totalCost,
@@ -107,7 +114,7 @@ export async function GET(request: NextRequest) {
             staffId: fnbOrders.staffId,
             staffName: staff.name,
             notes: fnbOrders.notes,
-            createdAt: fnbOrders.createdAt,
+            createdAt: sql<string>`to_char(${fnbOrders.createdAt}, 'YYYY-MM-DD\"T\"HH24:MI:SS') || '+05:30'`,
           })
           .from(fnbOrders)
           .leftJoin(tables, eq(fnbOrders.tableId, tables.id))
