@@ -17,6 +17,7 @@ import {
   IconCreditCard
 } from "@tabler/icons-react";
 import DefaultSpinner from "@/components/ui-components/Spinner/DefaultSpinner";
+import DashboardAnalytics from "@/components/dashboard/DashboardAnalytics";
 
 interface Table {
   id: number;
@@ -352,64 +353,7 @@ const ChalkBoardDashboard = () => {
         </div>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <CardBox>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-bodytext text-sm">{t('stats.totalTables')}</p>
-              <p className="text-2xl font-bold text-dark dark:text-white">
-                {stats.totalTables}
-              </p>
-            </div>
-            <div className="p-3 bg-lightprimary rounded-lg">
-              <IconChartBar className="w-6 h-6 text-primary" />
-            </div>
-          </div>
-        </CardBox>
-
-        <CardBox>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-bodytext text-sm">{t('stats.occupied')}</p>
-              <p className="text-2xl font-bold text-error">
-                {stats.occupiedTables}
-              </p>
-            </div>
-            <div className="p-3 bg-lighterror rounded-lg">
-              <IconUsers className="w-6 h-6 text-error" />
-            </div>
-          </div>
-        </CardBox>
-
-        <CardBox>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-bodytext text-sm">{t('stats.available')}</p>
-              <p className="text-2xl font-bold text-success">
-                {stats.availableTables}
-              </p>
-            </div>
-            <div className="p-3 bg-lightsuccess rounded-lg">
-              <IconClock className="w-6 h-6 text-success" />
-            </div>
-          </div>
-        </CardBox>
-
-        <CardBox>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-bodytext text-sm">{t('stats.todaysRevenue')}</p>
-              <p className="text-2xl font-bold text-dark dark:text-white">
-                {formatCurrency((dailyStats.sessions.totalRevenue || 0) + (dailyStats.fnb.totalRevenue || 0))}
-              </p>
-            </div>
-            <div className="p-3 bg-lightinfo rounded-lg">
-              <IconCoffee className="w-6 h-6 text-info" />
-            </div>
-          </div>
-        </CardBox>
-      </div>
+      <DashboardAnalytics />
 
       {/* Tables Grid */}
       <CardBox>
