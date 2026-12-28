@@ -301,7 +301,6 @@ const TransactionsPage = () => {
         return <Badge color="warning">{t('Transactions.statuses.pending')}</Badge>;
       case 'partial':
         return <Badge color="info">Partially paid</Badge>;
-      case 'success': // Legacy status fallback; production data is normalized to completed.
       case 'completed':
         return <Badge color="success">Paid</Badge>;
       case 'failed':
@@ -784,7 +783,7 @@ const TransactionsPage = () => {
           <div className="bg-lightsuccess p-4 rounded-lg">
             <div className="text-sm text-success">Paid transactions</div>
             <div className="text-2xl font-bold text-success">
-              {filteredPayments.filter(p => p.status === 'completed' || p.status === 'success').length}
+              {filteredPayments.filter(p => p.status === 'completed').length}
             </div>
           </div>
           <div className="bg-lightwarning p-4 rounded-lg">
