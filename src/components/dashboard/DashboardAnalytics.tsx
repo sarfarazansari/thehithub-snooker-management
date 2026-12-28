@@ -62,8 +62,6 @@ export default function DashboardAnalytics() {
 
   useEffect(() => {
     fetchData();
-    const refreshInterval = window.setInterval(() => { fetchData(); }, 30000);
-    return () => window.clearInterval(refreshInterval);
   }, [from, to]);
 
   const selectedTable = useMemo(
