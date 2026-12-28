@@ -118,16 +118,17 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const { id } = await params;
     const paymentId = parseInt(id);
     const body = await request.json();
-    const { status: newStatus, midtransResponse, paymentMethod } = body;
+    const { status: normalizedStatus, midtransResponse, paymentMethod } = body;
 
     if (!newStatus) {
       return NextResponse.json({ error: 'Status is required' }, { status: 400 });
     }
 
-    const validStatuses = ['pending', 'success', 'failed', 'cancelled'];
-    if (!validStatuses.includes(newStatus)) {
+    const normalizedStatus = newStatus === 'success' ? 'completed' : newStatus;
+    const validStatuses = ['pending', 'completed', 'failed', 'cancelled'];
+    if (!validStatuses.includes(normalizedStatus)) {
       return NextResponse.json({ 
-        error: 'Invalid status. Must be one of: pending, success, failed, cancelled' 
+        error: 'Invalid status. Must be one of: pending, completed, failed, cancelled' 
       }, { status: 400 });
     }
 
@@ -155,7 +156,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     // If payment is marked as successful, update all related F&B orders to 'paid' status
-    if (newStatus === 'success') {
+    if (normalizedStatus === 'completed') {
       await db.update(fnbOrders)
         .set({ 
           status: 'paid',
@@ -164,7 +165,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
     
     // If payment is cancelled or failed, update F&B orders back to 'billed' status
-    else if (newStatus === 'cancelled' || newStatus === 'failed') {
+    else if (normalizedStatus === 'cancelled' || normalizedStatus === 'failed') {
       await db.update(fnbOrders)
         .set({ 
           status: 'billed',
