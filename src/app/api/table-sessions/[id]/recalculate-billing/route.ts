@@ -8,6 +8,7 @@ import { eq, and } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 import { getTaxSettings } from '@/lib/tax-server';
 import { calculateTax } from '@/lib/tax';
+import { calculateSessionCharge } from '@/lib/deferred-billing';
 
 export async function POST(
   request: NextRequest,
@@ -65,47 +66,24 @@ export async function POST(
       durationType = sessionData.durationType || (tableData.perMinuteRate ? 'per_minute' : 'hourly');
     }
 
-    let tableCost: number;
-    let billingDetails: any;
-
-    if (durationType === 'per_minute') {
-      let perMinuteRate: number;
-      if (pricingPackage?.perMinuteRate) {
-        perMinuteRate = parseFloat(pricingPackage.perMinuteRate);
-      } else {
-        perMinuteRate = tableData.perMinuteRate ?
-          parseFloat(tableData.perMinuteRate) :
-          parseFloat(tableData.hourlyRate) / 60;
-      }
-
-      tableCost = actualDuration * perMinuteRate;
-
-      billingDetails = {
-        type: 'per_minute',
-        rate: perMinuteRate,
-        actualMinutes: actualDuration,
-        billableMinutes: actualDuration,
-        packageName: pricingPackage?.name
-      };
-    } else {
-      let hourlyRate: number;
-      if (pricingPackage?.hourlyRate) {
-        hourlyRate = parseFloat(pricingPackage.hourlyRate);
-      } else {
-        hourlyRate = parseFloat(tableData.hourlyRate);
-      }
-
-      const billableHours = Math.ceil(actualDuration / 60);
-      tableCost = billableHours * hourlyRate;
-
-      billingDetails = {
-        type: 'hourly',
-        rate: hourlyRate,
-        actualMinutes: actualDuration,
-        billableHours,
-        packageName: pricingPackage?.name
-      };
-    }
+    const effectiveDurationType = durationType === 'per_minute' ? 'per_minute' : 'hourly';
+    const sessionStart = new Date(sessionData.startTime);
+    const sessionEnd = new Date(sessionStart.getTime() + Math.max(1, Math.ceil(actualDuration)) * 60_000);
+    const sessionCharge = calculateSessionCharge(sessionStart, sessionEnd, {
+      category: effectiveDurationType,
+      hourlyRate: pricingPackage?.hourlyRate ?? tableData.hourlyRate,
+      perMinuteRate: pricingPackage?.perMinuteRate ?? tableData.perMinuteRate,
+      minimumBillableMinutes: pricingPackage?.minimumBillableMinutes ?? 0,
+    });
+    const tableCost = sessionCharge.tableCost;
+    const billingDetails = {
+      type: effectiveDurationType,
+      rate: sessionCharge.rate,
+      actualMinutes: sessionCharge.durationMinutes,
+      billableMinutes: sessionCharge.billableDurationMinutes,
+      billableHours: effectiveDurationType === 'hourly' ? sessionCharge.billableUnits : undefined,
+      packageName: pricingPackage?.name,
+    };
 
     // Get F&B orders for this table (pending or already linked to session's payment)
     let fnbOrdersForTable;
