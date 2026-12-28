@@ -187,10 +187,6 @@ export default function SnookerTransactionEditor({
       setError("Check discount, round-off, manual amount and adjustment reason.");
       return;
     }
-    if (preview.totalAmount + 0.01 < received) {
-      setError("The revised bill cannot be lower than the amount already received. Record a refund/adjustment separately.");
-      return;
-    }
     setSaving(true);
     try {
       const response = await fetch(`/api/payments/${payment.id}/edit-snooker-session`, {
@@ -241,7 +237,7 @@ export default function SnookerTransactionEditor({
             <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3 text-sm">
               <div className="flex justify-between"><span>Already received</span><strong>{money(received)}</strong></div>
               <div className="flex justify-between"><span>Current invoice total</span><strong>{money(Number(payment.totalAmount))}</strong></div>
-              <div className="mt-2 text-xs text-gray-500">Receipts and allocations remain unchanged. The revised invoice cannot be less than the amount already received.</div>
+              <div className="mt-2 text-xs text-gray-500">Receipts and allocations remain unchanged. You can manually reduce the bill below the amount received; any excess received remains recorded and the outstanding balance becomes ₹0.</div>
             </div>
             <div>
               <Label htmlFor="edit-session-table">Table</Label>
@@ -299,15 +295,15 @@ export default function SnookerTransactionEditor({
                 <div className="flex justify-between border-t pt-2 text-base font-bold"><span>Revised total</span><strong>{money(preview.totalAmount)}</strong></div>
                 <div className="flex justify-between"><span>Received</span><strong>{money(received)}</strong></div>
                 <div className="flex justify-between"><span>Remaining due</span><strong>{money(Math.max(0, preview.totalAmount - received))}</strong></div>
+                {received > preview.totalAmount + 0.01 && <div className="flex justify-between text-amber-600"><span>Excess received (already recorded)</span><strong>{money(received - preview.totalAmount)}</strong></div>}
                 {preview.totalAmount < 0 && <Badge color="failure">Check adjustment values and reason</Badge>}
-                {preview.totalAmount >= 0 && preview.totalAmount + 0.01 < received && <Badge color="failure">Bill cannot be below amount received</Badge>}
               </div>
             )}
             {error && <p className="text-sm text-red-600">{error}</p>}
           </div>
         </Modal.Body>
         <Modal.Footer>
-          <Button color="primary" onClick={save} disabled={saving || !preview || preview.totalAmount < 0 || preview.totalAmount + 0.01 < received || ((Number(discountAmount) !== 0 || Number(roundOffAmount) !== 0 || manualOverrideAmount !== "") && !adjustmentReason.trim())}>
+          <Button color="primary" onClick={save} disabled={saving || !preview || preview.totalAmount < 0 || ((Number(discountAmount) !== 0 || Number(roundOffAmount) !== 0 || manualOverrideAmount !== "") && !adjustmentReason.trim())}>
             {saving ? "Saving..." : "Save changes"}
           </Button>
           <Button color="light" onClick={() => setOpen(false)} disabled={saving}>Cancel</Button>
