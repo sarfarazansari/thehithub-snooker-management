@@ -119,14 +119,14 @@ const getRange = (preset: Preset, from: string, to: string) => {
   if (preset === "custom") return { from, to };
   if (preset === "today") return { from: end, to: end };
   if (preset === "yesterday") {
-    const yesterday = dateKey(shiftDate(today, -1));
+    const yesterday = shiftDateKey(end, -1);
     return { from: yesterday, to: yesterday };
   }
   if (preset === "month") {
     return { from: dateKey(new Date(today.getFullYear(), today.getMonth(), 1)), to: end };
   }
   const days = Number(preset);
-  return { from: dateKey(shiftDate(today, -(days - 1))), to: end };
+  return { from: shiftDateKey(end, -(days - 1)), to: end };
 };
 
 const StatCard = ({
@@ -172,7 +172,7 @@ export default function SnookerAnalyticsPage() {
   const { status } = useSession();
   const router = useRouter();
   const [preset, setPreset] = useState<Preset>("30");
-  const [fromDate, setFromDate] = useState(() => dateKey(shiftDate(new Date(), -29)));
+  const [fromDate, setFromDate] = useState(() => shiftDateKey(dateKey(new Date()), -29));
   const [toDate, setToDate] = useState(() => dateKey(new Date()));
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
   const [data, setData] = useState<AnalyticsPayload | null>(null);
