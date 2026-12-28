@@ -1,635 +1,398 @@
 "use client";
-import React, { useState, useEffect } from "react";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from 'next-intl';
-import BreadcrumbComp from "@/components/layout/shared/breadcrumb/BreadcrumbComp";
-import { Button, Select, Badge, Tabs } from "flowbite-react";
 import {
-  IconChartBar, IconClock,
-  IconCoffee,
-  IconTrendingUp,
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  BarChart,
+  Bar,
+  LineChart,
+  Line,
+} from "recharts";
+import {
   IconRefresh,
-  IconCurrency,
-  IconShoppingCart,
-  IconTable, IconStar
+  IconCalendar,
+  IconCurrencyRupee,
+  IconReceipt,
+  IconWallet,
+  IconClock,
+  IconUsers,
+  IconTable,
+  IconChartBar,
+  IconActivity,
+  IconArrowUpRight,
 } from "@tabler/icons-react";
-import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
-  BarChart, Bar, PieChart, Pie, Cell, AreaChart, Area
-} from 'recharts';
-
-// Components
-import StatCard from "@/components/analytics/StatCard";
-import PeakHoursChart from "@/components/analytics/PeakHoursChart";
-import CardBox from "@/components/shared/CardBox";
-import { AnalyticsData } from "@/lib/analytics-types";
 import DefaultSpinner from "@/components/ui-components/Spinner/DefaultSpinner";
 
-// BCrumb will be constructed dynamically with translations
+type AnalyticsPayload = {
+  period: { from: string; to: string };
+  summary: {
+    totalBilled: number;
+    collected: number;
+    outstanding: number;
+    transactions: number;
+    paidTransactions: number;
+    pendingTransactions: number;
+  };
+  dailyTrend: Array<{ date: string; billed: number; collected: number }>;
+  tableDailyTrend: Array<{ tableId: number; date: string; billed: number; collected: number }>;
+  tableRevenue: Array<{ tableId: number; tableName: string; revenue: number; sessions: number; hours: number }>;
+  activeSessions: Array<{
+    id: number;
+    tableId: number;
+    tableName: string | null;
+    customerName: string;
+    startTime: string | null;
+    totalCost: string | null;
+    elapsedMinutes: number;
+  }>;
+  customerActivity: { uniqueCustomers: number; returningCustomers: number };
+  recentTransactions: Array<{
+    id: number;
+    transactionNumber: string;
+    customerName: string;
+    totalAmount: number;
+    status: string | null;
+    amountReceived: number;
+    sessionDate: string;
+    tableNames: string[];
+  }>;
+};
 
-const EnhancedAnalytics = () => {
-  const { data: session, status } = useSession();
-  const router = useRouter();
-  const tAnalytics = useTranslations('Analytics');
-  const tCommon = useTranslations('Common');
-  
-  const BCrumb = [
-    {
-      to: "/",
-      title: tAnalytics('breadcrumbHome'),
-    },
-    {
-      title: tAnalytics('breadcrumbAnalytics'),
-    },
-  ];
-  const [loading, setLoading] = useState(true);
-  const [timeView, setTimeView] = useState('7-daily'); // Combined time range and period
-  const [refreshing, setRefreshing] = useState(false);
-  const [activeTab, setActiveTab] = useState('overview');
+type TabKey = "overview" | "revenue" | "tables" | "customers" | "sessions";
+type Preset = "today" | "yesterday" | "7" | "30" | "90" | "month" | "custom";
 
-  const [analyticsData, setAnalyticsData] = useState<AnalyticsData>({
-    dailyStats: null,
-    peakHours: null,
-    tableUtilization: null,
-    revenueBreakdown: null,
-    fnbAnalytics: null,
-    customerAnalytics: null,
-    operationalMetrics: null,
+const dateKey = (date: Date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const shiftDate = (date: Date, days: number) => {
+  const next = new Date(date);
+  next.setDate(next.getDate() + days);
+  return next;
+};
+
+const currency = (value: number) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(Number.isFinite(value) ? value : 0);
+
+const shortCurrency = (value: number) => {
+  const amount = Number(value) || 0;
+  if (amount >= 100000) return `₹${(amount / 100000).toFixed(1)}L`;
+  if (amount >= 1000) return `₹${(amount / 1000).toFixed(1)}k`;
+  return `₹${amount.toFixed(0)}`;
+};
+
+const dateLabel = (value: string) =>
+  new Date(`${value}T12:00:00`).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
   });
 
-  // Redirect if not authenticated
-  useEffect(() => {
-    if (status === "unauthenticated") {
-      router.push("/auth/signin");
+const dateTimeLabel = (value: string | null) => {
+  if (!value) return "—";
+  return new Date(value).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
+
+const getRange = (preset: Preset, from: string, to: string) => {
+  const today = new Date();
+  const end = dateKey(today);
+  if (preset === "custom") return { from, to };
+  if (preset === "today") return { from: end, to: end };
+  if (preset === "yesterday") {
+    const yesterday = dateKey(shiftDate(today, -1));
+    return { from: yesterday, to: yesterday };
+  }
+  if (preset === "month") {
+    return { from: dateKey(new Date(today.getFullYear(), today.getMonth(), 1)), to: end };
+  }
+  const days = Number(preset);
+  return { from: dateKey(shiftDate(today, -(days - 1))), to: end };
+};
+
+const StatCard = ({
+  label,
+  value,
+  detail,
+  icon: Icon,
+  tone = "slate",
+}: {
+  label: string;
+  value: string;
+  detail: string;
+  icon: React.ElementType;
+  tone?: "slate" | "green" | "blue" | "amber";
+}) => {
+  const tones = {
+    slate: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
+    green: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
+    blue: "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300",
+    amber: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300",
+  };
+  return (
+    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{label}</p>
+          <p className="mt-2 text-2xl font-semibold tracking-tight text-gray-900 dark:text-white">{value}</p>
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{detail}</p>
+        </div>
+        <span className={`rounded-xl p-3 ${tones[tone]}`}><Icon size={21} /></span>
+      </div>
+    </div>
+  );
+};
+
+const EmptyState = ({ message }: { message: string }) => (
+  <div className="flex min-h-[220px] items-center justify-center rounded-xl border border-dashed border-gray-300 px-5 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
+    {message}
+  </div>
+);
+
+export default function SnookerAnalyticsPage() {
+  const { status } = useSession();
+  const router = useRouter();
+  const [preset, setPreset] = useState<Preset>("30");
+  const [fromDate, setFromDate] = useState(() => dateKey(shiftDate(new Date(), -29)));
+  const [toDate, setToDate] = useState(() => dateKey(new Date()));
+  const [activeTab, setActiveTab] = useState<TabKey>("overview");
+  const [data, setData] = useState<AnalyticsPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+
+  const range = useMemo(() => getRange(preset, fromDate, toDate), [preset, fromDate, toDate]);
+
+  const fetchAnalytics = useCallback(async () => {
+    if (!range.from || !range.to || range.from > range.to) {
+      setError("Choose a valid date range.");
+      setLoading(false);
+      return;
     }
-  }, [status, router]);
-
-  const fetchAnalyticsData = async (timeViewValue: string = timeView) => {
-    const [days, period] = timeViewValue.split('-');
-    setLoading(true);
     setRefreshing(true);
-    
+    setError("");
     try {
-      const [
-        dailyStatsRes, 
-        peakHoursRes, 
-        tableUtilizationRes,
-        revenueRes,
-        fnbRes,
-        customerRes,
-        operationalRes
-      ] = await Promise.all([
-        fetch(`/api/analytics/daily-stats?days=${days}`),
-        fetch(`/api/analytics/peak-hours?days=${days}`),
-        fetch(`/api/analytics/table-utilization?days=${days}`),
-        fetch(`/api/analytics/revenue?days=${days}&period=${period}`),
-        fetch(`/api/analytics/fnb?days=${days}`),
-        fetch(`/api/analytics/customers?days=${days}`),
-        fetch(`/api/analytics/operations?days=${days}`),
-      ]);
-
-      const [
-        dailyStats, 
-        peakHours, 
-        tableUtilization,
-        revenueBreakdown,
-        fnbAnalytics,
-        customerAnalytics,
-        operationalMetrics
-      ] = await Promise.all([
-        dailyStatsRes.ok ? dailyStatsRes.json() : null,
-        peakHoursRes.ok ? peakHoursRes.json() : null,
-        tableUtilizationRes.ok ? tableUtilizationRes.json() : null,
-        revenueRes.ok ? revenueRes.json() : null,
-        fnbRes.ok ? fnbRes.json() : null,
-        customerRes.ok ? customerRes.json() : null,
-        operationalRes.ok ? operationalRes.json() : null,
-      ]);
-
-      setAnalyticsData({
-        dailyStats,
-        peakHours,
-        tableUtilization,
-        revenueBreakdown,
-        fnbAnalytics,
-        customerAnalytics,
-        operationalMetrics,
+      const response = await fetch(`/api/dashboard/analytics?from=${range.from}&to=${range.to}`, {
+        cache: "no-store",
       });
-    } catch (error) {
-      console.error('Error fetching analytics data:', error);
+      if (!response.ok) {
+        throw new Error(response.status === 401 ? "Your session has expired. Please sign in again." : "Analytics could not be loaded.");
+      }
+      setData(await response.json());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Analytics could not be loaded.");
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, [range.from, range.to]);
 
   useEffect(() => {
-    if (status === "authenticated") {
-      fetchAnalyticsData(timeView);
-    }
-  }, [status, timeView]);
+    if (status === "unauthenticated") router.push("/auth/signin");
+  }, [status, router]);
 
-  const handleRefresh = () => {
-    fetchAnalyticsData(timeView);
-  };
+  useEffect(() => {
+    if (status === "authenticated") void fetchAnalytics();
+  }, [status, fetchAnalytics]);
 
-  const handleTimeViewChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    setTimeView(event.target.value);
-  };
+  const totalSessions = data?.tableRevenue.reduce((sum, table) => sum + table.sessions, 0) || 0;
+  const totalPlayingHours = data?.tableRevenue.reduce((sum, table) => sum + table.hours, 0) || 0;
+  const averageSessionMinutes = totalSessions ? Math.round((totalPlayingHours * 60) / totalSessions) : 0;
+  const averageBill = data?.summary.transactions ? data.summary.totalBilled / data.summary.transactions : 0;
+  const collectionRate = data?.summary.totalBilled
+    ? (data.summary.collected / data.summary.totalBilled) * 100
+    : 0;
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 0,
-    }).format(amount);
-  };
+  const tabs: Array<{ key: TabKey; label: string; icon: React.ElementType }> = [
+    { key: "overview", label: "Overview", icon: IconChartBar },
+    { key: "revenue", label: "Revenue", icon: IconCurrencyRupee },
+    { key: "tables", label: "Tables", icon: IconTable },
+    { key: "customers", label: "Customers", icon: IconUsers },
+    { key: "sessions", label: "Sessions", icon: IconActivity },
+  ];
 
-  const formatPercentage = (value: number) => {
-    if (value == null || value == undefined) {
-      return '0%';
-    }
-    if (value === 0) {
-      return '0%';
-    }
-    return `${value.toFixed(1)}%`;
-  };
-
-  if (status === "loading" || loading) {
-    return (
-      <div className="flex justify-center items-center h-64">
-        <DefaultSpinner />
-      </div>
-    );
+  if (status === "loading" || (loading && !data)) {
+    return <div className="flex h-72 items-center justify-center"><DefaultSpinner /></div>;
   }
-
-  if (status === "unauthenticated") {
-    return (
-      <div className="flex justify-center items-center h-64">
-        <DefaultSpinner />
-      </div>
-    );
-  }
-
-  const { 
-    dailyStats, 
-    peakHours, 
-    revenueBreakdown, 
-    fnbAnalytics, 
-    customerAnalytics, 
-    operationalMetrics 
-  } = analyticsData;
-
 
   return (
-    <>
-      {/* Header with Controls */}
-      <div className="flex justify-between items-center mb-6">
+    <div className="space-y-6">
+      <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
         <div>
-          <h1 className="text-2xl font-bold text-dark dark:text-white">
-            {tAnalytics('title')}
-          </h1>
-          <p className="text-bodytext mt-1">
-            {tAnalytics('subtitle')}
-          </p>
+          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-600">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" /> THE HIT HUB · BUSINESS INTELLIGENCE
+          </div>
+          <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">Snooker Analytics</h1>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Understand revenue, collections, table performance and customer activity.</p>
         </div>
-        <div className="flex items-center gap-3">
-          <Select
-            value={timeView}
-            onChange={handleTimeViewChange}
-            className="w-48"
-          >
-            <option value="7-daily">{tAnalytics('timeRanges.last7DaysDaily')}</option>
-            <option value="14-daily">{tAnalytics('timeRanges.last14DaysDaily')}</option>
-            <option value="30-daily">{tAnalytics('timeRanges.last30DaysDaily')}</option>
-            <option value="30-weekly">{tAnalytics('timeRanges.last30DaysWeekly')}</option>
-            <option value="90-weekly">{tAnalytics('timeRanges.last90DaysWeekly')}</option>
-            <option value="90-monthly">{tAnalytics('timeRanges.last90DaysMonthly')}</option>
-          </Select>
-          <Button 
-            color="primary" 
-            size="sm" 
-            onClick={handleRefresh}
-            disabled={refreshing}
-          >
-            <IconRefresh className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
-            {tAnalytics('refresh')}
-          </Button>
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-40">
+            <label className="mb-1 block text-xs font-medium text-gray-500">Reporting period</label>
+            <select value={preset} onChange={(event) => setPreset(event.target.value as Preset)} className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none focus:border-emerald-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white">
+              <option value="today">Today</option>
+              <option value="yesterday">Yesterday</option>
+              <option value="7">Last 7 days</option>
+              <option value="30">Last 30 days</option>
+              <option value="90">Last 90 days</option>
+              <option value="month">This month</option>
+              <option value="custom">Custom range</option>
+            </select>
+          </div>
+          {preset === "custom" && (
+            <>
+              <div><label className="mb-1 block text-xs font-medium text-gray-500">From</label><input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => setFromDate(event.target.value)} className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white" /></div>
+              <div><label className="mb-1 block text-xs font-medium text-gray-500">To</label><input type="date" value={toDate} min={fromDate || undefined} max={dateKey(new Date())} onChange={(event) => setToDate(event.target.value)} className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white" /></div>
+            </>
+          )}
+          <button onClick={() => void fetchAnalytics()} disabled={refreshing} className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200">
+            <IconRefresh size={17} className={refreshing ? "animate-spin" : ""} /> Refresh
+          </button>
         </div>
       </div>
 
-      <Tabs aria-label="Enhanced Analytics tabs">
-        <Tabs.Item active={activeTab === "overview"} title={tAnalytics('overview')} onClick={() => setActiveTab("overview")}>
-          {/* Overview Stats Cards */}
-          {dailyStats && revenueBreakdown && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
-              <StatCard
-                title={tAnalytics('cards.totalRevenue')}
-                value={`₹${Number(revenueBreakdown.summary.totalRevenue)}`}
-                subtitle={`${Number(revenueBreakdown.summary.totalRevenue) > 0 ? '+' : ''}${formatPercentage(Number(revenueBreakdown.summary.totalRevenue))} ${tAnalytics('cards.vsLastPeriod')}`}
-                icon={IconCurrency}
-                color="primary"
-                tCommon={tCommon}
-              />
-              <StatCard
-                title={tAnalytics('cards.tableRevenue')}
-                value={`₹${Number(revenueBreakdown.summary.tableRevenue)}`}
-                subtitle={`${dailyStats.sessions.totalSessions} ${tAnalytics('cards.sessions')}`}
-                icon={IconTable}
-                color="secondary"
-                tCommon={tCommon}
-              />
-              <StatCard
-                title={tAnalytics('cards.fnbRevenue')}
-                value={`₹${Number(revenueBreakdown.summary.fnbRevenue)}`}
-                subtitle={`${dailyStats.fnb.totalOrders} ${tAnalytics('cards.orders')}`}
-                icon={IconCoffee}
-                color="success"
-                tCommon={tCommon}
-              />
-              <StatCard
-                title={tAnalytics('cards.activeTables')}
-                value={`${dailyStats.sessions.activeSessions}/${dailyStats.tables.totalTables}`}
-                subtitle={`${Math.round((Number(dailyStats.sessions.activeSessions) / Number(dailyStats.tables.totalTables)) * 100)}% ${tAnalytics('cards.utilization')}`}
-                icon={IconChartBar}
-                color="warning"
-              />
+      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</div>}
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Billed" value={currency(data?.summary.totalBilled || 0)} detail={`${data?.summary.transactions || 0} invoices in selected period`} icon={IconReceipt} tone="blue" />
+        <StatCard label="Collected" value={currency(data?.summary.collected || 0)} detail={`${collectionRate.toFixed(1)}% of billed amount collected`} icon={IconWallet} tone="green" />
+        <StatCard label="Outstanding" value={currency(data?.summary.outstanding || 0)} detail="Uncollected invoice balance" icon={IconCurrencyRupee} tone="amber" />
+        <StatCard label="Snooker sessions" value={totalSessions.toLocaleString("en-IN")} detail={`${totalPlayingHours.toFixed(1)} playing hours · ${averageSessionMinutes} min average`} icon={IconClock} />
+      </div>
+
+      <div className="flex gap-1 overflow-x-auto rounded-xl border border-gray-200 bg-gray-50 p-1 dark:border-gray-700 dark:bg-gray-900">
+        {tabs.map(({ key, label, icon: Icon }) => (
+          <button key={key} onClick={() => setActiveTab(key)} className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition ${activeTab === key ? "bg-white text-emerald-700 shadow-sm dark:bg-gray-800 dark:text-emerald-300" : "text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"}`}>
+            <Icon size={17} /> {label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === "overview" && (
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+          <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm xl:col-span-2 dark:border-gray-700 dark:bg-gray-800">
+            <div className="mb-5 flex items-start justify-between gap-3">
+              <div><h2 className="font-semibold text-gray-900 dark:text-white">Billed vs collected</h2><p className="mt-1 text-xs text-gray-500">Invoices counted once by their associated session business date.</p></div>
+              <span className="rounded-lg bg-emerald-50 p-2 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"><IconChartBar size={19} /></span>
             </div>
-          )}
-
-          <div className="grid grid-cols-12 gap-6">
-            {/* Revenue Trends */}
-            {revenueBreakdown && (
-              <div className="col-span-12 lg:col-span-8">
-                <CardBox>
-                  <div className="p-6">
-                    <h5 className="card-title mb-4">{tAnalytics('charts.revenueBreakdownTrends')}</h5>
-                    <div className="h-80">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={revenueBreakdown.dailyRevenue}>
-                          <defs>
-                            <linearGradient id="tableGradient" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.8}/>
-                              <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.1}/>
-                            </linearGradient>
-                            <linearGradient id="fnbGradient" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#10b981" stopOpacity={0.8}/>
-                              <stop offset="95%" stopColor="#10b981" stopOpacity={0.1}/>
-                            </linearGradient>
-                          </defs>
-                          <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
-                          <XAxis 
-                            dataKey="date" 
-                            tickFormatter={(value) => new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                            className="text-xs"
-                          />
-                          <YAxis 
-                            tickFormatter={(value) => `${(value / 1000000).toFixed(1)}M`}
-                            className="text-xs"
-                          />
-                          <Tooltip 
-                            formatter={(value: any, name: any) => [
-                              new Intl.NumberFormat('en-IN', {
-                                style: 'currency',
-                                currency: 'INR',
-                                minimumFractionDigits: 0,
-                              }).format(Number(value) || 0),
-                              name === 'tableRevenue' ? tAnalytics('tooltip.tableRevenue') : 
-                              name === 'fnbRevenue' ? tAnalytics('tooltip.fnbRevenue') : tAnalytics('tooltip.totalRevenue')
-                            ]}
-                            labelFormatter={(label) => new Date(label).toLocaleDateString('en-US', { 
-                              weekday: 'short', 
-                              month: 'short', 
-                              day: 'numeric' 
-                            })}
-                          />
-                          <Legend />
-                          <Area 
-                            type="monotone" 
-                            dataKey="tableRevenue" 
-                            stroke="#3b82f6" 
-                            fill="url(#tableGradient)"
-                            fillOpacity={0.6}
-                            name={tAnalytics('tooltip.tableRevenue')}
-                          />
-                          <Area 
-                            type="monotone" 
-                            dataKey="fnbRevenue" 
-                            stroke="#10b981" 
-                            fill="url(#fnbGradient)"
-                            fillOpacity={0.6}
-                            name={tAnalytics('tooltip.fnbRevenue')}
-                          />
-                        </AreaChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </div>
-                </CardBox>
-              </div>
-            )}
-
-            {/* Quick Stats */}
-            <div className="col-span-12 lg:col-span-4">
-              <CardBox>
-                <div className="p-6">
-                  <h5 className="card-title mb-4">{tAnalytics('charts.quickStats')}</h5>
-                  <div className="space-y-4">
-                    {fnbAnalytics && (
-                      <div className="flex items-center justify-between p-3 bg-lightprimary dark:bg-lightprimary/20 rounded-lg">
-                        <div>
-                          <p className="text-sm text-bodytext">{tAnalytics('charts.avgFnbOrderValue')}</p>
-                          <p className="font-semibold text-primary">
-                            {formatCurrency(Number(fnbAnalytics.avgOrderValue))}
-                          </p>
-                        </div>
-                        <IconShoppingCart className="w-8 h-8 text-primary" />
-                      </div>
-                    )}
-                    
-                    {customerAnalytics && (
-                      <div className="flex items-center justify-between p-3 bg-lightsecondary dark:bg-lightsecondary/20 rounded-lg">
-                        <div>
-                          <p className="text-sm text-bodytext">{tAnalytics('charts.customerSatisfaction')}</p>
-                          <p className="font-semibold text-secondary">
-                            {Number(customerAnalytics.customerSatisfaction)}/5.0 ⭐
-                          </p>
-                        </div>
-                        <IconStar className="w-8 h-8 text-secondary" />
-                      </div>
-                    )}
-
-                    {operationalMetrics && (
-                      <div className="flex items-center justify-between p-3 bg-lightsuccess dark:bg-lightsuccess/20 rounded-lg">
-                        <div>
-                          <p className="text-sm text-bodytext">{tAnalytics('charts.avgSessionDuration')}</p>
-                          <p className="font-semibold text-success">
-                            {Number(operationalMetrics.avgSessionDuration)} {tAnalytics('labels.min')}
-                          </p>
-                        </div>
-                        <IconClock className="w-8 h-8 text-success" />
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </CardBox>
+            {data?.dailyTrend.length ? <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={data.dailyTrend} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                  <defs><linearGradient id="billedFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0f766e" stopOpacity={0.22} /><stop offset="95%" stopColor="#0f766e" stopOpacity={0} /></linearGradient></defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+                  <XAxis dataKey="date" tickFormatter={dateLabel} tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <YAxis tickFormatter={shortCurrency} tick={{ fontSize: 11 }} axisLine={false} tickLine={false} width={54} />
+                  <Tooltip labelFormatter={(label) => dateLabel(String(label))} formatter={(value) => currency(Number(value || 0))} />
+                  <Area type="monotone" dataKey="billed" name="Billed" stroke="#0f766e" strokeWidth={2.5} fill="url(#billedFill)" />
+                  <Area type="monotone" dataKey="collected" name="Collected" stroke="#2563eb" strokeWidth={2} fill="transparent" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div> : <EmptyState message="No invoice activity in this date range." />}
+          </section>
+          <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+            <h2 className="font-semibold text-gray-900 dark:text-white">Business snapshot</h2>
+            <p className="mt-1 text-xs text-gray-500">Selected period · {range.from} to {range.to}</p>
+            <div className="mt-6 space-y-5">
+              <div><div className="mb-2 flex justify-between text-sm"><span className="text-gray-500">Collection rate</span><strong className="text-gray-900 dark:text-white">{collectionRate.toFixed(1)}%</strong></div><div className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700"><div className="h-full rounded-full bg-emerald-600" style={{ width: `${Math.min(100, Math.max(0, collectionRate))}%` }} /></div></div>
+              <div className="flex justify-between border-b border-gray-100 pb-4 dark:border-gray-700"><span className="text-sm text-gray-500">Average invoice</span><strong className="text-gray-900 dark:text-white">{currency(averageBill)}</strong></div>
+              <div className="flex justify-between border-b border-gray-100 pb-4 dark:border-gray-700"><span className="text-sm text-gray-500">Paid invoices</span><strong className="text-emerald-600">{data?.summary.paidTransactions || 0}</strong></div>
+              <div className="flex justify-between border-b border-gray-100 pb-4 dark:border-gray-700"><span className="text-sm text-gray-500">Pending / partial</span><strong className="text-amber-600">{data?.summary.pendingTransactions || 0}</strong></div>
+              <div className="flex justify-between"><span className="text-sm text-gray-500">Unique customers</span><strong className="text-gray-900 dark:text-white">{data?.customerActivity.uniqueCustomers || 0}</strong></div>
             </div>
+          </section>
+          <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm xl:col-span-3 dark:border-gray-700 dark:bg-gray-800">
+            <div className="mb-4 flex items-center justify-between"><div><h2 className="font-semibold text-gray-900 dark:text-white">Table performance</h2><p className="mt-1 text-xs text-gray-500">Session charges and playing time by table. Invoice collection is shown separately above.</p></div><button onClick={() => setActiveTab("tables")} className="text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-300">View details <IconArrowUpRight className="inline" size={15} /></button></div>
+            {data?.tableRevenue.length ? <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {data.tableRevenue.map((table) => <div key={table.tableId} className="rounded-xl border border-gray-100 p-4 dark:border-gray-700"><div className="flex items-center justify-between"><span className="font-medium text-gray-900 dark:text-white">{table.tableName}</span><span className="text-xs text-gray-500">{table.sessions} sessions</span></div><p className="mt-3 text-xl font-semibold text-gray-900 dark:text-white">{currency(table.revenue)}</p><p className="mt-1 text-xs text-gray-500">{table.hours.toFixed(1)} playing hours</p></div>)}
+            </div> : <EmptyState message="No table sessions in this date range." />}
+          </section>
+        </div>
+      )}
+
+      {activeTab === "revenue" && (
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <StatCard label="Total billed" value={currency(data?.summary.totalBilled || 0)} detail="Invoice face value, excluding failed and cancelled invoices" icon={IconReceipt} tone="blue" />
+            <StatCard label="Amount collected" value={currency(data?.summary.collected || 0)} detail="Receipt allocations and completed legacy payments" icon={IconWallet} tone="green" />
+            <StatCard label="Pending balance" value={currency(data?.summary.outstanding || 0)} detail="Billed less collected" icon={IconCurrencyRupee} tone="amber" />
           </div>
-        </Tabs.Item>
+          <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+            <h2 className="font-semibold text-gray-900 dark:text-white">Daily collection trend</h2><p className="mt-1 text-xs text-gray-500">Billed and collected amounts grouped by session date.</p>
+            {data?.dailyTrend.length ? <div className="mt-4 h-80"><ResponsiveContainer width="100%" height="100%"><LineChart data={data.dailyTrend}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" /><XAxis dataKey="date" tickFormatter={dateLabel} tick={{ fontSize: 11 }} axisLine={false} tickLine={false} /><YAxis tickFormatter={shortCurrency} tick={{ fontSize: 11 }} axisLine={false} tickLine={false} width={55} /><Tooltip labelFormatter={(label) => dateLabel(String(label))} formatter={(value) => currency(Number(value || 0))} /><Line type="monotone" dataKey="billed" name="Billed" stroke="#0f766e" strokeWidth={2.5} dot={false} /><Line type="monotone" dataKey="collected" name="Collected" stroke="#2563eb" strokeWidth={2.5} dot={false} /></LineChart></ResponsiveContainer></div> : <EmptyState message="No revenue data for this period." />}
+          </section>
+          <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+            <h2 className="font-semibold text-gray-900 dark:text-white">Recent invoices</h2>
+            <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm"><thead className="border-b text-xs uppercase text-gray-500"><tr><th className="py-3 pr-4">Date</th><th className="py-3 pr-4">Customer</th><th className="py-3 pr-4">Table(s)</th><th className="py-3 pr-4 text-right">Billed</th><th className="py-3 pr-4 text-right">Collected</th><th className="py-3 text-right">Status</th></tr></thead><tbody>{data?.recentTransactions.map((invoice) => <tr key={invoice.id} className="border-b border-gray-100 last:border-0 dark:border-gray-700"><td className="py-3 pr-4 whitespace-nowrap">{dateLabel(invoice.sessionDate)}</td><td className="py-3 pr-4 font-medium text-gray-900 dark:text-white">{invoice.customerName}</td><td className="py-3 pr-4 text-gray-500">{invoice.tableNames.join(", ") || "—"}</td><td className="py-3 pr-4 text-right">{currency(invoice.totalAmount)}</td><td className="py-3 pr-4 text-right">{currency(invoice.amountReceived)}</td><td className="py-3 text-right"><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${invoice.status === "completed" ? "bg-emerald-50 text-emerald-700" : invoice.status === "partial" ? "bg-blue-50 text-blue-700" : "bg-amber-50 text-amber-700"}`}>{invoice.status || "unknown"}</span></td></tr>)}</tbody></table>{!data?.recentTransactions.length && <EmptyState message="No invoices found." />}</div>
+          </section>
+        </div>
+      )}
 
-        <Tabs.Item active={activeTab === "fnb"} title={tAnalytics('fnbAnalytics')} onClick={() => setActiveTab("fnb")}>
-          <div className="grid grid-cols-12 gap-6">
-            {/* Top Selling Items */}
-            {fnbAnalytics && (
-              <div className="col-span-12 lg:col-span-6">
-                <CardBox>
-                  <div className="p-6">
-                    <h5 className="card-title mb-4">{tAnalytics('charts.topSellingItems')}</h5>
-                    <div className="space-y-3">
-                                             {fnbAnalytics.topSellingItems.map((item: any, index: number) => (
-                        <div key={index} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 bg-primary text-white rounded-full flex items-center justify-center text-sm font-bold">
-                              {index + 1}
-                            </div>
-                            <div>
-                              <p className="font-medium">{item.name}</p>
-                              <p className="text-xs text-bodytext">{item.category}</p>
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-bold">{formatCurrency(item.revenue)}</p>
-                            <p className="text-xs text-bodytext">{item.quantity} {tAnalytics('labels.sold')}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </CardBox>
-              </div>
-            )}
+      {activeTab === "tables" && (
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+          <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm xl:col-span-2 dark:border-gray-700 dark:bg-gray-800">
+            <h2 className="font-semibold text-gray-900 dark:text-white">Session charges by table</h2><p className="mt-1 text-xs text-gray-500">Sum of non-cancelled session charges in the selected period; this is not cash collection.</p>
+            {data?.tableRevenue.length ? <div className="mt-4 h-[360px]"><ResponsiveContainer width="100%" height="100%"><BarChart data={data.tableRevenue} layout="vertical" margin={{ left: 12, right: 20 }}><CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e5e7eb" /><XAxis type="number" tickFormatter={shortCurrency} tick={{ fontSize: 11 }} axisLine={false} tickLine={false} /><YAxis type="category" dataKey="tableName" width={90} tick={{ fontSize: 12 }} axisLine={false} tickLine={false} /><Tooltip formatter={(value) => currency(Number(value || 0))} /><Bar dataKey="revenue" name="Session charges" fill="#0f766e" radius={[0, 6, 6, 0]} /></BarChart></ResponsiveContainer></div> : <EmptyState message="No table sessions in this date range." />}
+          </section>
+          <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+            <h2 className="font-semibold text-gray-900 dark:text-white">Table breakdown</h2>
+            <div className="mt-4 space-y-4">{data?.tableRevenue.map((table) => <div key={table.tableId} className="border-b border-gray-100 pb-4 last:border-0 dark:border-gray-700"><div className="flex justify-between gap-3"><strong className="text-sm text-gray-900 dark:text-white">{table.tableName}</strong><strong className="text-sm">{currency(table.revenue)}</strong></div><div className="mt-2 grid grid-cols-2 gap-2 text-xs text-gray-500"><span>{table.sessions} sessions</span><span className="text-right">{table.hours.toFixed(1)} hours</span><span>{table.sessions ? currency(table.revenue / table.sessions) : currency(0)} / session</span><span className="text-right">{table.sessions ? Math.round((table.hours * 60) / table.sessions) : 0} min avg</span></div></div>)}{!data?.tableRevenue.length && <EmptyState message="No tables found." />}</div>
+          </section>
+          <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm xl:col-span-3 dark:border-gray-700 dark:bg-gray-800">
+            <h2 className="font-semibold text-gray-900 dark:text-white">Table-wise billed and collected</h2><p className="mt-1 text-xs text-gray-500">Invoice totals are distributed across linked sessions by each session's charge, avoiding duplicate counting when one invoice covers multiple tables.</p>
+            {data?.tableDailyTrend.length ? <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[520px] text-sm"><thead className="border-b text-xs uppercase text-gray-500"><tr><th className="py-3 text-left">Date</th><th className="py-3 text-left">Table</th><th className="py-3 text-right">Billed share</th><th className="py-3 text-right">Collected share</th></tr></thead><tbody>{data.tableDailyTrend.slice().sort((a,b)=>b.date.localeCompare(a.date)).map((row,index)=><tr key={`${row.tableId}-${row.date}-${index}`} className="border-b border-gray-100 dark:border-gray-700"><td className="py-3">{dateLabel(row.date)}</td><td className="py-3">{data.tableRevenue.find((table)=>table.tableId===row.tableId)?.tableName || `Table ${row.tableId}`}</td><td className="py-3 text-right">{currency(row.billed)}</td><td className="py-3 text-right">{currency(row.collected)}</td></tr>)}</tbody></table></div> : <EmptyState message="No linked invoice allocations for table-wise analysis." />}
+          </section>
+        </div>
+      )}
 
-            {/* Category Performance */}
-            {fnbAnalytics && (
-              <div className="col-span-12 lg:col-span-6">
-                <CardBox>
-                  <div className="p-6">
-                    <h5 className="card-title mb-4">{tAnalytics('charts.categoryPerformance')}</h5>
-                    <div className="space-y-4">
-                                             {fnbAnalytics.categoryPerformance.map((category: any, index: number) => (
-                        <div key={index} className="p-4 border rounded-lg">
-                          <div className="flex justify-between items-center mb-2">
-                            <h6 className="font-medium">{category.category}</h6>
-                            <span className="text-lg font-bold">{formatCurrency(category.revenue)}</span>
-                          </div>
-                          <div className="grid grid-cols-2 gap-4 text-sm">
-                            <div>
-                              <span className="text-bodytext">{tAnalytics('cards.orders')}: </span>
-                              <span className="font-medium">{category.orders}</span>
-                            </div>
-                            <div>
-                              <span className="text-bodytext">{tAnalytics('labels.avgValue')}: </span>
-                              <span className="font-medium">{formatCurrency(category.avgOrderValue)}</span>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </CardBox>
-              </div>
-            )}
+      {activeTab === "customers" && (
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <StatCard label="Unique customers" value={(data?.customerActivity.uniqueCustomers || 0).toLocaleString("en-IN")} detail="Customers with sessions in this date range" icon={IconUsers} tone="blue" />
+          <StatCard label="Returning customers" value={(data?.customerActivity.returningCustomers || 0).toLocaleString("en-IN")} detail="More than one session in this selected period" icon={IconActivity} tone="green" />
+          <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm md:col-span-2 dark:border-gray-700 dark:bg-gray-800">
+            <h2 className="font-semibold text-gray-900 dark:text-white">Customer activity</h2>
+            <p className="mt-1 text-sm text-gray-500">These counts are based on snooker sessions recorded in the selected period. They are not lifetime customer totals.</p>
+            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="rounded-xl bg-gray-50 p-4 dark:bg-gray-900"><p className="text-xs text-gray-500">First-time / one-visit share</p><p className="mt-2 text-2xl font-semibold">{Math.max(0, (data?.customerActivity.uniqueCustomers || 0) - (data?.customerActivity.returningCustomers || 0))}</p></div>
+              <div className="rounded-xl bg-gray-50 p-4 dark:bg-gray-900"><p className="text-xs text-gray-500">Repeat customers</p><p className="mt-2 text-2xl font-semibold">{data?.customerActivity.returningCustomers || 0}</p></div>
+              <div className="rounded-xl bg-gray-50 p-4 dark:bg-gray-900"><p className="text-xs text-gray-500">Repeat customer share</p><p className="mt-2 text-2xl font-semibold">{data?.customerActivity.uniqueCustomers ? ((data.customerActivity.returningCustomers / data.customerActivity.uniqueCustomers) * 100).toFixed(1) : "0.0"}%</p></div>
+            </div>
+          </section>
+        </div>
+      )}
 
-            {/* Draft Order Metrics */}
-            {fnbAnalytics && (
-              <div className="col-span-12">
-                <CardBox>
-                  <div className="p-6">
-                    <h5 className="card-title mb-4">{tAnalytics('charts.draftOrderPerformance')}</h5>
-                    <div className="grid grid-cols-4 gap-6">
-                      <div className="text-center p-4 bg-lightinfo rounded-lg">
-                        <h6 className="text-sm text-bodytext">{tAnalytics('labels.totalDrafts')}</h6>
-                        <p className="text-3xl font-bold text-info">{fnbAnalytics.draftOrderMetrics.totalDrafts}</p>
-                      </div>
-                      <div className="text-center p-4 bg-lightsuccess rounded-lg">
-                        <h6 className="text-sm text-bodytext">{tAnalytics('labels.assigned')}</h6>
-                        <p className="text-3xl font-bold text-success">{fnbAnalytics.draftOrderMetrics.assignedDrafts}</p>
-                      </div>
-                      <div className="text-center p-4 bg-lightprimary rounded-lg">
-                        <h6 className="text-sm text-bodytext">{tAnalytics('labels.conversionRate')}</h6>
-                        <p className="text-3xl font-bold text-primary">{formatPercentage(fnbAnalytics.draftOrderMetrics.conversionRate)}</p>
-                      </div>
-                      <div className="text-center p-4 bg-lightwarning rounded-lg">
-                        <h6 className="text-sm text-bodytext">{tAnalytics('labels.avgWaitTime')}</h6>
-                        <p className="text-3xl font-bold text-warning">{fnbAnalytics.draftOrderMetrics.avgWaitTime} {tAnalytics('labels.min')}</p>
-                      </div>
-                    </div>
-                  </div>
-                </CardBox>
-              </div>
-            )}
+      {activeTab === "sessions" && (
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <StatCard label="Sessions" value={totalSessions.toLocaleString("en-IN")} detail="Non-cancelled sessions in selected period" icon={IconActivity} />
+            <StatCard label="Playing time" value={`${totalPlayingHours.toFixed(1)} hrs`} detail="Recorded actual duration; active sessions use elapsed time" icon={IconClock} tone="blue" />
+            <StatCard label="Average session" value={`${averageSessionMinutes} min`} detail="Playing hours divided by session count" icon={IconCalendar} tone="green" />
           </div>
-        </Tabs.Item>
+          <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+            <div className="mb-4 flex items-center justify-between"><div><h2 className="font-semibold text-gray-900 dark:text-white">Currently active sessions</h2><p className="mt-1 text-xs text-gray-500">Live snapshot, independent of the selected reporting period.</p></div><span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">{data?.activeSessions.length || 0} active</span></div>
+            {data?.activeSessions.length ? <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">{data.activeSessions.map((session) => <div key={session.id} className="rounded-xl border border-gray-100 p-4 dark:border-gray-700"><div className="flex items-center justify-between"><strong className="text-gray-900 dark:text-white">{session.tableName || `Table ${session.tableId}`}</strong><span className="rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700">In play</span></div><p className="mt-2 text-sm text-gray-600 dark:text-gray-300">{session.customerName}</p><div className="mt-3 flex justify-between text-xs text-gray-500"><span>Started {dateTimeLabel(session.startTime)}</span><strong>{session.elapsedMinutes} min</strong></div></div>)}</div> : <EmptyState message="No active sessions right now." />}
+          </section>
+        </div>
+      )}
 
-        <Tabs.Item active={activeTab === "operations"} title={tAnalytics('operations')} onClick={() => setActiveTab("operations")}>
-          <div className="grid grid-cols-12 gap-6">
-            {/* Staff Performance */}
-            {operationalMetrics && (
-              <div className="col-span-12 lg:col-span-8">
-                <CardBox>
-                  <div className="p-6">
-                    <h5 className="card-title mb-4">{tAnalytics('charts.staffPerformance')}</h5>
-                    <div className="overflow-x-auto">
-                      <table className="w-full">
-                        <thead>
-                          <tr className="border-b">
-                            <th className="text-left py-2">{tAnalytics('labels.staffMember')}</th>
-                            <th className="text-left py-2">{tAnalytics('labels.role')}</th>
-                            <th className="text-right py-2">{tAnalytics('cards.orders')}</th>
-                            <th className="text-right py-2">{tAnalytics('labels.revenue')}</th>
-                            <th className="text-right py-2">{tAnalytics('labels.rating')}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                                                     {operationalMetrics.staffPerformance.map((staff: any, index: number) => (
-                            <tr key={index} className="border-b">
-                              <td className="py-3 font-medium">{staff.name}</td>
-                              <td className="py-3 text-bodytext">{staff.role}</td>
-                              <td className="py-3 text-right">{staff.ordersProcessed}</td>
-                              <td className="py-3 text-right font-medium">{formatCurrency(staff.revenue)}</td>
-                              <td className="py-3 text-right">
-                                <div className="flex items-center justify-end gap-1">
-                                  <IconStar className="w-4 h-4 text-yellow-500" />
-                                  <span>{staff.rating}</span>
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </CardBox>
-              </div>
-            )}
-
-            {/* Operational KPIs */}
-            {operationalMetrics && (
-              <div className="col-span-12 lg:col-span-4">
-                <CardBox>
-                  <div className="p-6">
-                    <h5 className="card-title mb-4">{tAnalytics('charts.operationalKPIs')}</h5>
-                    <div className="space-y-4">
-                      <div className="p-3 bg-lightprimary rounded-lg">
-                        <p className="text-sm text-bodytext">{tAnalytics('labels.tableUtilization')}</p>
-                        <p className="text-2xl font-bold text-primary">{formatPercentage(Number(operationalMetrics.tableUtilization))}</p>
-                      </div>
-                      
-                      <div className="p-3 bg-lightsecondary rounded-lg">
-                        <p className="text-sm text-bodytext">{tAnalytics('charts.avgSessionDuration')}</p>
-                        <p className="text-2xl font-bold text-secondary">{operationalMetrics.avgSessionDuration} {tAnalytics('labels.min')}</p>
-                      </div>
-                      
-                      <div className="p-3 bg-lightwarning rounded-lg">
-                        <p className="text-sm text-bodytext">{tAnalytics('labels.inventoryAlerts')}</p>
-                        <p className="text-2xl font-bold text-warning">{operationalMetrics.inventoryAlerts}</p>
-                      </div>
-                      
-                      <div className="p-3 bg-lightinfo rounded-lg">
-                        <p className="text-sm text-bodytext">{tAnalytics('labels.peakHours')}</p>
-                        <p className="text-lg font-bold text-info">
-                                                     {operationalMetrics.peakHours.map((h: number) => `${h}:00`).join(', ')}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </CardBox>
-              </div>
-            )}
-
-            {/* Peak Hours Chart */}
-            {peakHours && (
-              <div className="col-span-12">
-                <PeakHoursChart
-                  data={peakHours.hourlyData}
-                  title={tAnalytics('charts.hourlyActivityDistribution')}
-                  subtitle={tAnalytics('charts.sessionsRevenueAndFnbByHour')}
-                />
-              </div>
-            )}
-          </div>
-        </Tabs.Item>
-
-        <Tabs.Item active={activeTab === "customers"} title={tAnalytics('customerInsights')} onClick={() => setActiveTab("customers")}>
-          <div className="grid grid-cols-12 gap-6">
-            {/* Customer Overview */}
-            {customerAnalytics && (
-              <div className="col-span-12 lg:col-span-4">
-                <CardBox>
-                  <div className="p-6">
-                    <h5 className="card-title mb-4">{tAnalytics('charts.customerOverview')}</h5>
-                    <div className="space-y-4">
-                      <div className="p-3 bg-lightprimary rounded-lg">
-                        <p className="text-sm text-bodytext">{tAnalytics('labels.totalCustomers')}</p>
-                        <p className="text-3xl font-bold text-primary">{customerAnalytics.totalCustomers}</p>
-                      </div>
-                      
-                      <div className="p-3 bg-lightsuccess rounded-lg">
-                        <p className="text-sm text-bodytext">{tAnalytics('labels.returningCustomers')}</p>
-                        <p className="text-2xl font-bold text-success">{customerAnalytics.returningCustomers}</p>
-                        <p className="text-xs text-bodytext">
-                          {formatPercentage((customerAnalytics.returningCustomers / customerAnalytics.totalCustomers) * 100)} {tAnalytics('labels.retention')}
-                        </p>
-                      </div>
-                      
-                      <div className="p-3 bg-lightsecondary rounded-lg">
-                        <p className="text-sm text-bodytext">{tAnalytics('labels.avgSpendPerCustomer')}</p>
-                        <p className="text-2xl font-bold text-secondary">{formatCurrency(customerAnalytics.avgSpendPerCustomer)}</p>
-                      </div>
-                    </div>
-                  </div>
-                </CardBox>
-              </div>
-            )}
-
-            {/* Visit Frequency */}
-            {customerAnalytics && (
-              <div className="col-span-12 lg:col-span-8">
-                <CardBox>
-                  <div className="p-6">
-                    <h5 className="card-title mb-4">{tAnalytics('charts.visitFrequencyDistribution')}</h5>
-                    <div className="space-y-3">
-                                             {customerAnalytics.sessionFrequency.map((freq: any, index: number) => {
-                        const percentage = (freq.count / customerAnalytics.totalCustomers) * 100;
-                        return (
-                          <div key={index} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                            <div className="flex items-center gap-3">
-                              <div className="w-4 h-4 bg-primary rounded" style={{backgroundColor: `hsl(${index * 60}, 70%, 50%)`}}></div>
-                              <span className="font-medium">{freq.frequency}</span>
-                            </div>
-                            <div className="flex items-center gap-4">
-                              <div className="w-32 bg-gray-200 rounded-full h-2">
-                                <div 
-                                  className="bg-primary h-2 rounded-full" 
-                                  style={{width: `${percentage}%`}}
-                                ></div>
-                              </div>
-                              <span className="font-bold w-12 text-right">{freq.count}</span>
-                              <span className="text-xs text-bodytext w-12 text-right">{formatPercentage(percentage)}</span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </CardBox>
-              </div>
-            )}
-          </div>
-        </Tabs.Item>
-      </Tabs>
-    </>
+      <p className="text-xs text-gray-400">Reporting timezone: Asia/Kolkata · Currency: INR · Data is loaded on demand; this page does not auto-refresh.</p>
+    </div>
   );
-};
-
-export default EnhancedAnalytics; 
+}
