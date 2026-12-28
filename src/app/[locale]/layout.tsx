@@ -14,6 +14,13 @@ export const metadata: Metadata = {
   title: "Snooker Club Management",
   description:
     "Manage THE HIT HUB tables, sessions, customers, payments and daily club operations.",
+  // Use an absolute URL so localized routes (/en/*) never resolve the favicon
+  // relative to the locale path (for example, /en/favicon.png).
+  icons: {
+    icon: "https://thehithub-snooker-management.vercel.app/favicon.png",
+    shortcut: "https://thehithub-snooker-management.vercel.app/favicon.png",
+    apple: "https://thehithub-snooker-management.vercel.app/favicon.png",
+  },
 };
 
 export default async function RootLayout({
