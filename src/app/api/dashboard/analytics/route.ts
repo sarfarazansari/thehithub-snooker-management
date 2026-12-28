@@ -16,11 +16,7 @@ export async function GET(request: NextRequest) {
     const params = request.nextUrl.searchParams;
     const endDate = params.get('to') || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
     const startDate = params.get('from') || endDate;
-    const tableIdParam = params.get('tableId');
-    const tableId = tableIdParam && tableIdParam !== 'all' ? Number(tableIdParam) : null;
-
-    if (!datePattern.test(startDate) || !datePattern.test(endDate) || startDate > endDate ||
-        (tableId !== null && (!Number.isInteger(tableId) || tableId <= 0))) {
+    if (!datePattern.test(startDate) || !datePattern.test(endDate) || startDate > endDate) {
       return NextResponse.json({ error: 'Invalid date range or table filter' }, { status: 400 });
     }
 
@@ -28,7 +24,6 @@ export async function GET(request: NextRequest) {
     const sessionConditions = [
       sql`DATE(${tableSessions.startTime}) BETWEEN ${startDate}::date AND ${endDate}::date`,
     ];
-    if (tableId !== null) sessionConditions.push(eq(tableSessions.tableId, tableId));
 
     const sessionRows = await db.select({
       id: tableSessions.id,
@@ -37,18 +32,19 @@ export async function GET(request: NextRequest) {
       customerName: tableSessions.customerName,
       customerPhone: tableSessions.customerPhone,
       customerId: tableSessions.customerId,
-      startTime: tableSessions.startTime,
-      endTime: tableSessions.endTime,
+      startTime: sql<string>\`to_char(\${tableSessions.startTime}, 'YYYY-MM-DD\"T\"HH24:MI:SS') || '+05:30'\`,
+      endTime: sql<string | null>\`CASE WHEN \${tableSessions.endTime} IS NULL THEN NULL ELSE to_char(\${tableSessions.endTime}, 'YYYY-MM-DD\"T\"HH24:MI:SS') || '+05:30' END\`,
       actualDuration: tableSessions.actualDuration,
       totalCost: tableSessions.totalCost,
       paymentId: tableSessions.paymentId,
       status: tableSessions.status,
     }).from(tableSessions)
       .leftJoin(tables, eq(tableSessions.tableId, tables.id))
-      .where(and(...sessionConditions));
+      .where(and(...sessionConditions))
+      .orderBy(tableSessions.startTime);
 
     const linkedPaymentIds = Array.from(new Set(sessionRows.map(row => row.paymentId).filter((id): id is number => id !== null)));
-    const invoiceConditions = [];
+    const invoiceConditions: Array<ReturnType<typeof eq> | ReturnType<typeof and>> = [];
     if (linkedPaymentIds.length) invoiceConditions.push(inArray(payments.id, linkedPaymentIds));
     // Include standalone invoices only when no session is linked to them.
     invoiceConditions.push(and(
@@ -63,7 +59,7 @@ export async function GET(request: NextRequest) {
       customerName: payments.customerName,
       totalAmount: payments.totalAmount,
       status: payments.status,
-      createdAt: payments.createdAt,
+      createdAt: sql<string>\`to_char(\${payments.createdAt}, 'YYYY-MM-DD\"T\"HH24:MI:SS') || '+05:30'\`,
       paymentMethod: payments.paymentMethod,
     }).from(payments).where(and(...invoiceConditions));
 
@@ -97,8 +93,8 @@ export async function GET(request: NextRequest) {
         amountReceived: collected,
         outstandingAmount: Math.max(0, billed - collected),
         sessionDate: sessionsByPayment.get(invoice.id)?.[0]?.startTime
-          ? new Date(sessionsByPayment.get(invoice.id)![0].startTime).toISOString().slice(0, 10)
-          : new Date(invoice.createdAt || new Date()).toISOString().slice(0, 10),
+          ? sessionsByPayment.get(invoice.id)![0].startTime.slice(0, 10)
+          : (invoice.createdAt || new Date().toISOString()).slice(0, 10),
       };
     });
 
@@ -136,7 +132,7 @@ export async function GET(request: NextRequest) {
       tableId: tableSessions.tableId,
       tableName: tables.name,
       customerName: tableSessions.customerName,
-      startTime: tableSessions.startTime,
+      startTime: sql<string>\`to_char(\${tableSessions.startTime}, 'YYYY-MM-DD\"T\"HH24:MI:SS') || '+05:30'\`,
       totalCost: tableSessions.totalCost,
     }).from(tableSessions)
       .leftJoin(tables, eq(tableSessions.tableId, tables.id))
@@ -171,7 +167,7 @@ export async function GET(request: NextRequest) {
       tableRevenue: Array.from(tableMap.values()).sort((a, b) => b.revenue - a.revenue),
       activeSessions: activeSessions.map(row => ({
         ...row,
-        startTime: row.startTime ? new Date(row.startTime).toISOString() : null,
+        startTime: row.startTime || null,
         elapsedMinutes: row.startTime ? Math.max(0, Math.floor((Date.now() - new Date(row.startTime).getTime()) / 60000)) : 0,
       })),
       customerActivity: {
