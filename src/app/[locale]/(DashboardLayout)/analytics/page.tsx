@@ -119,7 +119,7 @@ const getRange = (preset: Preset, from: string, to: string) => {
     return { from: yesterday, to: yesterday };
   }
   if (preset === "month") {
-    return { from: dateKey(new Date(today.getFullYear(), today.getMonth(), 1)), to: end };
+    return { from: `${end.slice(0, 7)}-01`, to: end };
   }
   const days = Number(preset);
   return { from: shiftDateKey(end, -(days - 1)), to: end };
