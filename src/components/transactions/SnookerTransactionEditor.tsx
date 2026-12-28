@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Badge, Button, Label, Modal, Select, TextInput } from "flowbite-react";
 import { IconEdit } from "@tabler/icons-react";
 import SnookerReceiptEditor, { type EditableReceipt } from "@/components/transactions/SnookerReceiptEditor";
-import { calculateAdjustedBill } from "@/lib/deferred-billing";
+import { calculateAdjustedBill, calculateSessionCharge } from "@/lib/deferred-billing";
 
 type SessionData = {
   id: number;
@@ -67,21 +67,39 @@ function toLocalInput(value: string | null) {
 
 function calculatePreview(start: string, end: string, pricing: PackageOption | undefined, tax: TaxSettings, adjustments: { discountAmount: string; roundOffAmount: string; manualOverrideAmount: string; adjustmentReason: string }) {
   if (!start || !end || !pricing) return null;
-  const elapsed = new Date(end).getTime() - new Date(start).getTime();
-  if (!Number.isFinite(elapsed) || elapsed <= 0) return null;
-  const durationMinutes = Math.max(1, Math.ceil(elapsed / 60000));
-  const rateType = pricing.category === "per_minute" ? "per_minute" : "hourly";
-  const rate = Number(rateType === "per_minute" ? pricing.perMinuteRate : pricing.hourlyRate);
-  if (!Number.isFinite(rate) || rate <= 0) return null;
-  const billableMinutes = rateType === "per_minute" ? Math.max(durationMinutes, Number(pricing.minimumBillableMinutes || 0)) : durationMinutes;
-  const units = rateType === "per_minute" ? billableMinutes : Math.ceil(durationMinutes / 60);
-  const tableAmount = units * rate;
-  const taxAmount = tax.enabled && tax.applyToTables ? tableAmount * (tax.percentage / 100) : 0;
   try {
-    const adjusted = calculateAdjustedBill(tableAmount + taxAmount, adjustments);
-    return { durationMinutes, billableMinutes, tableAmount, taxAmount, ...adjusted };
-  } catch {
-    return { durationMinutes, billableMinutes, tableAmount, taxAmount, calculatedAmount: tableAmount + taxAmount, discountAmount: Number(adjustments.discountAmount || 0), roundOffAmount: Number(adjustments.roundOffAmount || 0), manualOverrideAmount: adjustments.manualOverrideAmount === "" ? null : Number(adjustments.manualOverrideAmount), adjustmentReason: adjustments.adjustmentReason, totalAmount: -1 };
+    const charge = calculateSessionCharge(
+      new Date(start),
+      new Date(end),
+      pricing,
+    );
+    const taxAmount = tax.enabled && tax.applyToTables
+      ? charge.tableCost * (tax.percentage / 100)
+      : 0;
+    const adjusted = calculateAdjustedBill(charge.tableCost + taxAmount, adjustments);
+    return {
+      durationMinutes: charge.durationMinutes,
+      billableMinutes: charge.billableDurationMinutes,
+      tableAmount: charge.tableCost,
+      taxAmount,
+      ...adjusted,
+      validationError: null as string | null,
+    };
+  } catch (previewError) {
+    const message = previewError instanceof Error ? previewError.message : "Invalid billing adjustments";
+    return {
+      durationMinutes: 0,
+      billableMinutes: 0,
+      tableAmount: 0,
+      taxAmount: 0,
+      calculatedAmount: 0,
+      discountAmount: Number(adjustments.discountAmount || 0),
+      roundOffAmount: Number(adjustments.roundOffAmount || 0),
+      manualOverrideAmount: adjustments.manualOverrideAmount === "" ? null : Number(adjustments.manualOverrideAmount),
+      adjustmentReason: adjustments.adjustmentReason,
+      totalAmount: 0,
+      validationError: message,
+    };
   }
 }
 
@@ -296,14 +314,14 @@ export default function SnookerTransactionEditor({
                 <div className="flex justify-between"><span>Received</span><strong>{money(received)}</strong></div>
                 <div className="flex justify-between"><span>Remaining due</span><strong>{money(Math.max(0, preview.totalAmount - received))}</strong></div>
                 {received > preview.totalAmount + 0.01 && <div className="flex justify-between text-amber-600"><span>Excess received (already recorded)</span><strong>{money(received - preview.totalAmount)}</strong></div>}
-                {preview.totalAmount < 0 && <Badge color="failure">Check adjustment values and reason</Badge>}
+                {preview.validationError && <Badge color="failure">{preview.validationError}</Badge>}
               </div>
             )}
             {error && <p className="text-sm text-red-600">{error}</p>}
           </div>
         </Modal.Body>
         <Modal.Footer>
-          <Button color="primary" onClick={save} disabled={saving || !preview || preview.totalAmount < 0 || ((Number(discountAmount) !== 0 || Number(roundOffAmount) !== 0 || manualOverrideAmount !== "") && !adjustmentReason.trim())}>
+          <Button color="primary" onClick={save} disabled={saving || !preview || !!preview.validationError || preview.totalAmount < 0 || ((Number(discountAmount) !== 0 || Number(roundOffAmount) !== 0 || manualOverrideAmount !== "") && !adjustmentReason.trim())}>
             {saving ? "Saving..." : "Save changes"}
           </Button>
           <Button color="light" onClick={() => setOpen(false)} disabled={saving}>Cancel</Button>
