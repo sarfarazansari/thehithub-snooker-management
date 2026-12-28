@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 import { payments } from '@/schema/payments';
 import { paymentAllocations } from '@/schema/payment-receipts';
 import { tableSessions, tables } from '@/schema/tables';
-import { and, eq, inArray, notExists, sql } from 'drizzle-orm';
+import { and, eq, inArray, notExists, or, sql } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
       status: payments.status,
       createdAt: sql<string>`to_char(${payments.createdAt}, 'YYYY-MM-DD\"T\"HH24:MI:SS') || '+05:30'`,
       paymentMethod: payments.paymentMethod,
-    }).from(payments).where(and(...invoiceConditions));
+    }).from(payments).where(or(...invoiceConditions));
 
     const invoiceIds = invoiceRows.map(row => row.id);
     const allocationRows = invoiceIds.length
