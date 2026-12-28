@@ -116,7 +116,8 @@ export async function GET(request: NextRequest) {
       const table = tableMap.get(row.tableId) || { tableId: row.tableId, tableName: name, revenue: 0, sessions: 0, hours: 0 };
       table.revenue += Number(row.totalCost) || 0;
       table.sessions += 1;
-      table.hours += (Number(row.actualDuration) || 0) / 60;
+      const elapsedMinutes = row.status === 'active' ? Math.max(0, Math.floor((Date.now() - new Date(row.startTime).getTime()) / 60000)) : 0;
+      table.hours += (Number(row.actualDuration) || elapsedMinutes) / 60;
       tableMap.set(row.tableId, table);
     }
     // Financial totals are counted once per invoice, never once per attached session.
