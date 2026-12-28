@@ -108,6 +108,7 @@ const TransactionsPage = () => {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [filteredPayments, setFilteredPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -173,18 +174,25 @@ const TransactionsPage = () => {
 
   // Fetch payments
   const fetchPayments = async () => {
+    setRefreshing(true);
     try {
-      const response = await fetch('/api/payments');
-      if (response.ok) {
-        const data = await response.json();
-        setPayments(data);
-        setFilteredPayments(data);
+      const response = await fetch('/api/payments', { cache: 'no-store' });
+      if (!response.ok) {
+        const detail = await response.text().catch(() => '');
+        throw new Error(detail || `Payments request failed (HTTP ${response.status}).`);
       }
+      const data = await response.json();
+      if (!Array.isArray(data)) throw new Error('Payments API returned an invalid response.');
+      setPayments(data);
+      setFilteredPayments(data);
+      return true;
     } catch (error) {
       console.error('Failed to fetch payments:', error);
-      showAlert('error', tAlerts('failedToLoadPayments'));
+      showAlert('error', error instanceof Error ? error.message : tAlerts('failedToLoadPayments'));
+      return false;
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -723,10 +731,11 @@ const TransactionsPage = () => {
           <Button
             color="secondary"
             size="sm"
-            onClick={fetchPayments}
+            onClick={() => void fetchPayments()}
+            disabled={refreshing}
           >
-            <IconRefresh className="w-4 h-4 mr-2" />
-            {t('Transactions.refresh')}
+            <IconRefresh className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+            {refreshing ? 'Refreshing...' : t('Transactions.refresh')}
           </Button>
           <Button
             color="primary"
