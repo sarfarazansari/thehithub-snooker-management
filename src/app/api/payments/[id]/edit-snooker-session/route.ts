@@ -157,7 +157,7 @@ export async function PATCH(
       LEGACY_SUCCESS_TOTAL_LOCKED: { message: "This older paid transaction has no receipt allocations. Session details can only be edited if the invoice total stays unchanged.", status: 400 },
     };
     if (errors[code]) return NextResponse.json({ error: errors[code].message }, { status: errors[code].status });
-    if (error instanceof Error && (error.message.includes("End time") || error.message.includes("Discount") || error.message.includes("Round-off") || error.message.includes("override") || error.message.includes("reason is required") || error.message.includes("negative") || error.message.includes("Calculated amount"))) {
+    if (error instanceof Error && (error.message.includes("End time") || error.message.includes("Session duration") || error.message.includes("Discount") || error.message.includes("Round-off") || error.message.includes("override") || error.message.includes("reason is required") || error.message.includes("negative") || error.message.includes("Calculated amount"))) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
     console.error("Failed to edit snooker transaction:", error);
