@@ -71,7 +71,7 @@ export async function PATCH(
 
       const totalReceived = otherReceived + amount;
       const nextStatus = totalReceived >= Number(invoice.totalAmount) - 0.01
-        ? "success"
+        ? "completed"
         : totalReceived > 0 ? "partial" : "pending";
 
       const allInvoiceAllocations = await tx.select().from(paymentAllocations)
