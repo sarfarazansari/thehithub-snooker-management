@@ -131,7 +131,7 @@ const TransactionsPage = () => {
   // Filter states
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
-  const [dateFilter, setDateFilter] = useState<string>('all');
+  const [dateFilter, setDateFilter] = useState<string>('today');
   const [tableFilter, setTableFilter] = useState<string>('all');
   const [methodFilter, setMethodFilter] = useState<string>('all');
   const [dateFrom, setDateFrom] = useState<string>('');
@@ -240,35 +240,50 @@ const TransactionsPage = () => {
       });
     }
 
-    // Date filter
-    if (dateFilter !== 'all') {
-      const now = new Date();
-      const filterDate = new Date();
+    // Date filter follows the same Asia/Kolkata session date used by the grouped list.
+    const todayKey = getSessionDateKey(new Date().toISOString());
+    const shiftDateKey = (dateKey: string, days: number) => {
+      const [year, month, day] = dateKey.split('-').map(Number);
+      const shifted = new Date(Date.UTC(year, month - 1, day + days));
+      return [shifted.getUTCFullYear(), String(shifted.getUTCMonth() + 1).padStart(2, '0'), String(shifted.getUTCDate()).padStart(2, '0')].join('-');
+    };
+    let rangeStart = todayKey;
+    let rangeEnd = todayKey;
 
-      switch (dateFilter) {
-        case 'today':
-          filterDate.setHours(0, 0, 0, 0);
-          break;
-        case 'week':
-          filterDate.setDate(now.getDate() - 7);
-          break;
-        case 'month':
-          filterDate.setMonth(now.getMonth() - 1);
-          break;
-      }
-
-      filtered = filtered.filter(payment =>
-        new Date(payment.createdAt) >= filterDate
-      );
+    switch (dateFilter) {
+      case 'yesterday':
+        rangeStart = rangeEnd = shiftDateKey(todayKey, -1);
+        break;
+      case 'last3':
+        rangeStart = shiftDateKey(todayKey, -2);
+        break;
+      case 'last7':
+        rangeStart = shiftDateKey(todayKey, -6);
+        break;
+      case 'last15':
+        rangeStart = shiftDateKey(todayKey, -14);
+        break;
+      case 'last30':
+        rangeStart = shiftDateKey(todayKey, -29);
+        break;
+      case 'custom':
+        rangeStart = dateFrom || '';
+        rangeEnd = dateTo || '';
+        break;
+      case 'today':
+      default:
+        break;
     }
 
-    if (dateFrom) {
-      const from = new Date(`${dateFrom}T00:00:00`);
-      filtered = filtered.filter(payment => new Date(payment.createdAt) >= from);
-    }
-    if (dateTo) {
-      const to = new Date(`${dateTo}T23:59:59.999`);
-      filtered = filtered.filter(payment => new Date(payment.createdAt) <= to);
+    if (dateFilter !== 'custom' || dateFrom || dateTo) {
+      filtered = filtered.filter(payment => {
+        const sessionDates = payment.tableSessions.length
+          ? payment.tableSessions.map(item => getSessionDateKey(item.startTime))
+          : [getSessionDateKey(payment.createdAt)];
+        return sessionDates.some(dateKey =>
+          (!rangeStart || dateKey >= rangeStart) && (!rangeEnd || dateKey <= rangeEnd)
+        );
+      });
     }
 
     setFilteredPayments(filtered);
@@ -702,11 +717,14 @@ const TransactionsPage = () => {
           </div>
           <div>
             <Label htmlFor="date-filter" value={t('Transactions.filters.dateRange')} />
-            <Select id="date-filter" value={dateFilter} onChange={(e) => { setDateFilter(e.target.value); setDateFrom(''); setDateTo(''); }}>
-              <option value="all">{t('Transactions.filters.allTime')}</option>
-              <option value="today">{t('Transactions.filters.today')}</option>
-              <option value="week">{t('Transactions.filters.last7Days')}</option>
-              <option value="month">{t('Transactions.filters.lastMonth')}</option>
+            <Select id="date-filter" value={dateFilter} onChange={(e) => { setDateFilter(e.target.value); if (e.target.value !== 'custom') { setDateFrom(''); setDateTo(''); } }}>
+              <option value="today">Today</option>
+              <option value="yesterday">Yesterday</option>
+              <option value="last3">Last 3 days</option>
+              <option value="last7">Last 7 days</option>
+              <option value="last15">Last 15 days</option>
+              <option value="last30">Last 30 days</option>
+              <option value="custom">Custom</option>
             </Select>
           </div>
           <div>
@@ -721,14 +739,16 @@ const TransactionsPage = () => {
               <option value="unrecorded">Not specified</option>
             </Select>
           </div>
-          <div>
-            <Label htmlFor="date-from" value="From date" />
-            <TextInput id="date-from" type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setDateFilter('all'); }} />
-          </div>
-          <div>
-            <Label htmlFor="date-to" value="To date" />
-            <TextInput id="date-to" type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setDateFilter('all'); }} />
-          </div>
+          {dateFilter === 'custom' && <>
+            <div>
+              <Label htmlFor="date-from" value="Start date" />
+              <TextInput id="date-from" type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor="date-to" value="End date" />
+              <TextInput id="date-to" type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} />
+            </div>
+          </>}
           <div>
             <Label htmlFor="table-filter" value="Table" />
             <Select id="table-filter" value={tableFilter} onChange={(e) => setTableFilter(e.target.value)}><option value="all">All tables</option>{availableTables.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</Select>
@@ -738,7 +758,7 @@ const TransactionsPage = () => {
             <TextInput id="search" placeholder={t('Transactions.filters.searchPlaceholder')} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
           </div>
           <div className="flex items-end">
-            <Button color="light" onClick={() => { setStatusFilter('all'); setDateFilter('all'); setMethodFilter('all'); setDateFrom(''); setDateTo(''); setSearchTerm(''); }}>
+            <Button color="light" onClick={() => { setStatusFilter('all'); setDateFilter('today'); setMethodFilter('all'); setDateFrom(''); setDateTo(''); setSearchTerm(''); }}>
               Clear filters
             </Button>
           </div>
