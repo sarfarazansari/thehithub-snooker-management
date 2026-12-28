@@ -89,7 +89,7 @@ export async function PATCH(
       const allocations = await tx.select().from(paymentAllocations).where(eq(paymentAllocations.paymentId, paymentId));
       const allocatedAmount = allocations.reduce((sum, allocation) => sum + Number(allocation.amount), 0);
       if (allocations.length === 0 && invoice.status === "partial") throw new Error("LEGACY_PARTIAL_LOCKED");
-      const isLegacyFullyPaid = allocations.length === 0 && invoice.status === "success";
+      const isLegacyFullyPaid = allocations.length === 0 && (invoice.status === "success" || invoice.status === "completed");
       const amountReceived = allocatedAmount || (isLegacyFullyPaid ? Number(invoice.totalAmount) : 0);
       if (isLegacyFullyPaid && Math.abs(totalAmount - Number(invoice.totalAmount)) > 0.01) {
         throw new Error("LEGACY_SUCCESS_TOTAL_LOCKED");
@@ -97,7 +97,7 @@ export async function PATCH(
       if (amountReceived > 0 && invoice.customerId !== customerId) throw new Error("CUSTOMER_LOCKED");
       if (totalAmount + 0.01 < amountReceived) throw new Error("TOTAL_BELOW_RECEIVED");
 
-      const nextStatus = amountReceived >= totalAmount - 0.01 ? "success" : amountReceived > 0 ? "partial" : "pending";
+      const nextStatus = amountReceived >= totalAmount - 0.01 ? "completed" : amountReceived > 0 ? "partial" : "pending";
       const now = new Date();
       const [updatedInvoice] = await tx.update(payments).set({
         customerName,
