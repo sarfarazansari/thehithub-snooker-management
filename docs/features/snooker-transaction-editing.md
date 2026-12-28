@@ -15,8 +15,9 @@ The Transactions page supports editing invoices that contain exactly one snooker
 - The server recalculates elapsed duration, pricing-package charge, and table tax using the existing deferred-billing and tax helpers.
 - Existing invoice discount is retained.
 - The preview shows revised table amount, tax, discount, total, amount received, and outstanding balance.
-- The revised total cannot be lower than the amount already received. Refunds and downward adjustments require a separate accounting workflow and are not silently applied here.
-- Invoice status is recalculated as pending, partial, or success from the preserved receipt allocations and revised total.
+- Discounts, round-off and manual final-amount overrides may reduce the revised bill below the amount already received.
+- Receipt rows and allocations remain unchanged. If received exceeds the revised bill, outstanding is zero and the excess remains visible as already received; this edit does not create a refund or erase receipt history.
+- Invoice status is recalculated as pending, partial, or completed from the preserved receipt allocations and revised total.
 - Payment receipt rows and payment allocations are never overwritten or deleted.
 - Registered-customer reassignment is blocked once receipts exist so receipt ownership and customer-ledger history do not become inconsistent. Player and payer text details remain editable.
 - Older partially paid invoices without receipt allocations are blocked because their received amount cannot be reconstructed safely. Older fully paid invoices without allocations can have metadata corrected only when the invoice total remains unchanged.
@@ -30,7 +31,7 @@ The Transactions page supports editing invoices that contain exactly one snooker
 
 ## Safety
 - The API verifies that the session belongs to the invoice and that it is the only linked session.
-- The API rejects cancelled/failed invoices, F&B invoices, mixed invoices, invalid tables/packages/customers, invalid dates, and totals below the amount received.
+- The API rejects cancelled/failed invoices, F&B invoices, mixed invoices, invalid tables/packages/customers, and invalid dates. It does not reject a discounted or manually overridden bill merely because receipts exceed the revised total.
 - Invoice and session changes are written in one database transaction.
 - The table's current operational status is not changed by editing historical session data.
 - No database migration is required.
@@ -44,7 +45,7 @@ The Transactions page supports editing invoices that contain exactly one snooker
 - Edit a fully unpaid offline session and verify pending status and full due.
 - Edit a partially paid session without reducing total below received; verify receipt and allocation rows remain unchanged and due is recalculated.
 - Edit a fully paid session without reducing total below received; verify it remains fully paid.
-- Attempt to reduce a bill below amount received; verify the API rejects it.
+- Reduce a bill below amount received using a discount and using manual final amount; verify save succeeds, receipts remain unchanged, outstanding is zero, and excess received is visible.
 - Attempt to change registered customer after a receipt exists; verify it is blocked.
 - Verify F&B-only and mixed transactions do not show the editor and cannot be edited through the endpoint.
 - Verify table status is unchanged after editing.
