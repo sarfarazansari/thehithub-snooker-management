@@ -132,6 +132,7 @@ const TransactionsPage = () => {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [dateFilter, setDateFilter] = useState<string>('all');
+  const [tableFilter, setTableFilter] = useState<string>('all');
   const [methodFilter, setMethodFilter] = useState<string>('all');
   const [dateFrom, setDateFrom] = useState<string>('');
   const [dateTo, setDateTo] = useState<string>('');
@@ -209,6 +210,9 @@ const TransactionsPage = () => {
       filtered = filtered.filter(payment => payment.status === statusFilter);
     }
 
+    // Table filter
+    if (tableFilter !== 'all') filtered = filtered.filter(payment => payment.tableSessions.some(item => String(item.tableId) === tableFilter));
+
     // Search filter
     if (searchTerm) {
       const query = searchTerm.toLowerCase();
@@ -269,7 +273,7 @@ const TransactionsPage = () => {
 
     setFilteredPayments(filtered);
     setCurrentPage(1);
-  }, [payments, statusFilter, searchTerm, dateFilter, methodFilter, dateFrom, dateTo]);
+  }, [payments, statusFilter, searchTerm, dateFilter, methodFilter, dateFrom, dateTo, tableFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filteredPayments.length / pageSize));
   const paginatedPayments = filteredPayments.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -316,6 +320,12 @@ const TransactionsPage = () => {
       minute: '2-digit',
     });
   };
+
+  const formatSessionTime = (dateString: string | null) => !dateString ? '—' : new Date(dateString).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+  const getSessionDateKey = (dateString: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(dateString));
+  const formatSessionDate = (dateKey: string) => { const [year, month, day] = dateKey.split('-').map(Number); return new Date(Date.UTC(year, month - 1, day, 12)).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }); };
+  const availableTables = Array.from(new Map(payments.flatMap(payment => payment.tableSessions.map(item => [String(item.tableId), { id: String(item.tableId), name: item.tableName || ('Table ' + item.tableId) }] as const))).values()).sort((a, b) => a.name.localeCompare(b.name));
+  const groupedTransactions = filteredPayments.reduce<Record<string, Array<{ payment: Payment; tableSession: TableSession | null }>>>((groups, payment) => { const rows = payment.tableSessions.length ? payment.tableSessions.map(tableSession => ({ payment, tableSession })) : payment.fnbOrders.length ? [{ payment, tableSession: null }] : []; rows.forEach(row => { const key = getSessionDateKey(row.tableSession?.startTime || row.payment.createdAt); (groups[key] ||= []).push(row); }); return groups; }, {});
 
   const handlePayment = async (paymentId: number) => {
     const amount = Number(paymentAmount);
@@ -677,7 +687,7 @@ const TransactionsPage = () => {
 
       {/* Filters */}
       <CardBox>
-        <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-4 gap-4 mb-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-4 mb-4">
           <div>
             <Label htmlFor="status-filter" value={t('Transactions.filters.status')} />
             <Select id="status-filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
@@ -718,6 +728,10 @@ const TransactionsPage = () => {
           <div>
             <Label htmlFor="date-to" value="To date" />
             <TextInput id="date-to" type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setDateFilter('all'); }} />
+          </div>
+          <div>
+            <Label htmlFor="table-filter" value="Table" />
+            <Select id="table-filter" value={tableFilter} onChange={(e) => setTableFilter(e.target.value)}><option value="all">All tables</option>{availableTables.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</Select>
           </div>
           <div className="md:col-span-2">
             <Label htmlFor="search" value={t('Transactions.filters.search')} />
@@ -762,158 +776,20 @@ const TransactionsPage = () => {
         </div>
       </CardBox>
 
-      {/* Transactions Table */}
-      <CardBox>
-        <div className="overflow-x-auto">
-          <Table hoverable>
-            <Table.Head>
-              <Table.HeadCell>{t('Transactions.table.columns.transactionId')}</Table.HeadCell>
-              <Table.HeadCell>{t('Transactions.table.columns.customer')}</Table.HeadCell>
-              <Table.HeadCell>{t('Transactions.table.columns.tableOrders')}</Table.HeadCell>
-              <Table.HeadCell>{t('Transactions.table.columns.amount')}</Table.HeadCell>
-              <Table.HeadCell>{t('Transactions.table.columns.status')}</Table.HeadCell>
-              <Table.HeadCell>{t('Transactions.table.columns.paymentMethod')}</Table.HeadCell>
-              <Table.HeadCell>{t('Transactions.table.columns.date')}</Table.HeadCell>
-              <Table.HeadCell>{t('Transactions.table.columns.actions')}</Table.HeadCell>
-            </Table.Head>
-            <Table.Body className="divide-y">
-              {paginatedPayments.map((payment) => (
-                <Table.Row key={payment.id} className="bg-white dark:border-gray-700 dark:bg-gray-800">
-                  <Table.Cell>
-                    <div className="font-medium text-gray-900 dark:text-white">
-                      {payment.transactionNumber}
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <div className="text-sm">
-                      <div className="font-medium text-gray-900 dark:text-white">
-                        {payment.customerName ||
-                          payment.tableSessions[0]?.customerName ||
-                          payment.fnbOrders[0]?.customerName ||
-                          t('Transactions.table.walkInCustomer')}
-                      </div>
-                      {(payment.customerPhone ||
-                        payment.tableSessions[0]?.customerPhone ||
-                        payment.fnbOrders[0]?.customerPhone) && (
-                          <div className="text-gray-500">
-                            {payment.customerPhone ||
-                              payment.tableSessions[0]?.customerPhone ||
-                              payment.fnbOrders[0]?.customerPhone}
-                          </div>
-                        )}
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <div className="text-sm space-y-1">
-                      {/* Table Sessions */}
-                      {payment.tableSessions.map((session) => (
-                        <div key={session.id} className="flex items-center gap-1">
-                          <Badge color="blue" size="sm">{session.tableName || `${t('Transactions.table.table')} ${session.tableId}`}</Badge>
-                        </div>
-                      ))}
-
-                      {/* F&B Orders */}
-                      {payment.fnbOrders.map((order) => (
-                        <div key={order.id} className="flex items-center gap-1">
-                          <Badge color="green" size="sm">
-                            {t('Transactions.table.order')} #{order.orderNumber.split('-').pop()}
-                          </Badge>
-                        </div>
-                      ))}
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <div className="font-medium">
-                      {formatCurrency(payment.totalAmount)}
-                    </div>
-                    <div className="text-xs text-gray-500 space-y-0.5">
-                      <div>Received: {formatCurrency(String(payment.amountReceived || 0))}</div>
-                      <div>Due: {formatCurrency(String(payment.outstandingAmount ?? payment.totalAmount))}</div>
-                      {parseFloat(payment.tableAmount) > 0 && (
-                        <div>{t('Transactions.table.table')}: {formatCurrency(payment.tableAmount)}</div>
-                      )}
-                      {parseFloat(payment.fnbAmount) > 0 && (
-                        <div>F&B: {formatCurrency(payment.fnbAmount)}</div>
-                      )}
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell>
-                    {getStatusBadge(payment.status)}
-                  </Table.Cell>
-                  <Table.Cell>
-                    <div className="text-sm">
-                      {payment.paymentMethod || t('Transactions.table.notSpecified')}
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <div className="text-sm">
-                      {formatDateTime(payment.createdAt)}
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <div className="flex gap-2">
-                      <Button
-                        color="secondary"
-                        size="xs"
-                        onClick={() => openDetailModal(payment)}
-                      >
-                        <IconEye className="w-3 h-3" />
-                      </Button>
-                      {(payment.status === 'pending' || payment.status === 'partial') && (
-                        <Button
-                          color="primary"
-                          size="xs"
-                          onClick={() => openPaymentModal(payment)}
-                        >
-                          <IconCreditCard className="w-3 h-3" />
-                        </Button>
-                      )}
-                      {payment.tableSessions.length === 1 && payment.fnbOrders.length === 0 && Number(payment.fnbAmount) === 0 && !['cancelled', 'failed'].includes(payment.status) && (
-                        <SnookerTransactionEditor
-                          payment={payment}
-                          onSaved={async () => {
-                            await fetchPayments();
-                            showAlert('success', 'Snooker transaction updated successfully.');
-                          }}
-                        />
-                      )}
-                    </div>
-                  </Table.Cell>
-                </Table.Row>
-              ))}
-            </Table.Body>
-          </Table>
-
-          {filteredPayments.length === 0 && (
-            <div className="text-center py-12">
-              <p className="text-bodytext">{t('Transactions.noTransactions')}</p>
-            </div>
-          )}
-          {filteredPayments.length > 0 && (
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t dark:border-gray-700 px-4 py-4">
-              <div className="flex items-center gap-3 text-sm text-gray-600 dark:text-gray-300">
-                <span>Showing {pageStart}–{pageEnd} of {filteredPayments.length}</span>
-                <div className="flex items-center gap-2">
-                  <Label htmlFor="page-size" value="Rows" />
-                  <Select id="page-size" sizing="sm" value={String(pageSize)} onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}>
-                    <option value="10">10</option>
-                    <option value="25">25</option>
-                    <option value="50">50</option>
-                    <option value="100">100</option>
-                  </Select>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button size="sm" color="light" disabled={currentPage <= 1} onClick={() => setCurrentPage(1)}>First</Button>
-                <Button size="sm" color="light" disabled={currentPage <= 1} onClick={() => setCurrentPage(page => Math.max(1, page - 1))}>Previous</Button>
-                <span className="text-sm whitespace-nowrap">Page {currentPage} of {totalPages}</span>
-                <Button size="sm" color="light" disabled={currentPage >= totalPages} onClick={() => setCurrentPage(page => Math.min(totalPages, page + 1))}>Next</Button>
-                <Button size="sm" color="light" disabled={currentPage >= totalPages} onClick={() => setCurrentPage(totalPages)}>Last</Button>
-              </div>
-            </div>
-          )}
-        </div>
-      </CardBox>
+      {/* Transactions grouped by session date */}
+      <CardBox><div className="space-y-6">
+        {Object.keys(groupedTransactions).sort((a,b)=>b.localeCompare(a)).map(dateKey=><section key={dateKey}>
+          <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 pb-2 mb-3"><h2 className="text-base font-semibold text-gray-900 dark:text-white">{formatSessionDate(dateKey)}</h2><span className="text-xs text-gray-500">{groupedTransactions[dateKey].length} entries</span></div>
+          <div className="overflow-x-auto"><Table hoverable><Table.Head><Table.HeadCell>Customer</Table.HeadCell><Table.HeadCell>Table / Order</Table.HeadCell><Table.HeadCell>Session time</Table.HeadCell><Table.HeadCell>Amount</Table.HeadCell><Table.HeadCell>Status</Table.HeadCell><Table.HeadCell>Payment method</Table.HeadCell><Table.HeadCell>Actions</Table.HeadCell></Table.Head><Table.Body className="divide-y">
+          {groupedTransactions[dateKey].sort((a,b)=>new Date(a.tableSession?.startTime||a.payment.createdAt).getTime()-new Date(b.tableSession?.startTime||b.payment.createdAt).getTime()).map(({payment,tableSession})=><Table.Row key={tableSession?'session-'+tableSession.id:'payment-'+payment.id} className="bg-white dark:border-gray-700 dark:bg-gray-800">
+            <Table.Cell><div className="font-medium text-sm text-gray-900 dark:text-white">{tableSession?.customerName||payment.customerName||payment.fnbOrders[0]?.customerName||t('Transactions.table.walkInCustomer')}</div>{(tableSession?.customerPhone||payment.customerPhone)&&<div className="text-xs text-gray-500">{tableSession?.customerPhone||payment.customerPhone}</div>}</Table.Cell>
+            <Table.Cell>{tableSession?<Badge color="blue" size="sm">{tableSession.tableName||('Table '+tableSession.tableId)}</Badge>:<Badge color="green" size="sm">F&B order</Badge>}</Table.Cell>
+            <Table.Cell><div className="text-sm font-medium whitespace-nowrap">{tableSession?formatSessionTime(tableSession.startTime)+' – '+formatSessionTime(tableSession.endTime):formatSessionTime(payment.createdAt)}</div></Table.Cell><Table.Cell><div className="font-medium">{formatCurrency(tableSession?.totalCost||payment.totalAmount)}</div></Table.Cell><Table.Cell>{getStatusBadge(payment.status)}</Table.Cell><Table.Cell><div className="text-sm">{payment.paymentMethod||t('Transactions.table.notSpecified')}</div></Table.Cell><Table.Cell><div className="flex gap-2"><Button color="secondary" size="xs" onClick={()=>openDetailModal(payment)}><IconEye className="w-3 h-3"/></Button>{payment.status==='pending'&&<Button color="primary" size="xs" onClick={()=>openPaymentModal(payment)}><IconCreditCard className="w-3 h-3"/></Button>}</div></Table.Cell>
+          </Table.Row>)}
+          </Table.Body></Table></div>
+        </section>)}
+        {Object.keys(groupedTransactions).length===0&&<div className="text-center py-12"><p className="text-bodytext">{t('Transactions.noTransactions')}</p></div>}
+      </div></CardBox>
 
       {/* Payment Processing Modal */}
       <Modal show={showPaymentModal} onClose={() => setShowPaymentModal(false)} size="xl">
