@@ -2,41 +2,69 @@ import { calculateAdjustedBill, calculateSessionCharge } from './deferred-billin
 
 describe('calculateSessionCharge', () => {
   const start = new Date('2026-12-23T10:00:00.000Z');
+  const packageRate = {
+    category: 'per_minute',
+    hourlyRate: null,
+    perMinuteRate: '4.16',
+    minimumBillableMinutes: 30,
+  };
 
-  it('applies the configured minimum to short per-minute sessions', () => {
+  it('charges the fixed ₹100 frame amount for sessions shorter than 30 minutes', () => {
     const charge = calculateSessionCharge(
       start,
       new Date(start.getTime() + 20 * 60_000),
-      { category: 'per_minute', hourlyRate: null, perMinuteRate: '10', minimumBillableMinutes: 30 }
+      packageRate
     );
 
     expect(charge.durationMinutes).toBe(20);
     expect(charge.billableDurationMinutes).toBe(30);
-    expect(charge.billableUnits).toBe(30);
-    expect(charge.tableCost).toBe(300);
+    expect(charge.tableCost).toBe(100);
   });
 
-  it('charges exact minimum duration without adding another minute', () => {
+  it('charges the fixed ₹100 frame amount at exactly 30 minutes', () => {
     const charge = calculateSessionCharge(
       start,
       new Date(start.getTime() + 30 * 60_000),
-      { category: 'per_minute', hourlyRate: null, perMinuteRate: '10', minimumBillableMinutes: 30 }
+      packageRate
     );
 
+    expect(charge.durationMinutes).toBe(30);
     expect(charge.billableDurationMinutes).toBe(30);
-    expect(charge.tableCost).toBe(300);
+    expect(charge.tableCost).toBe(100);
+  });
+
+  it('uses the package per-minute rate for the full actual duration after 30 minutes', () => {
+    const charge = calculateSessionCharge(
+      start,
+      new Date(start.getTime() + 31 * 60_000),
+      packageRate
+    );
+
+    expect(charge.durationMinutes).toBe(31);
+    expect(charge.billableDurationMinutes).toBe(31);
+    expect(charge.tableCost).toBe(128.96);
+  });
+
+  it('does not carry the 30-minute minimum into the calculation after the threshold', () => {
+    const charge = calculateSessionCharge(
+      start,
+      new Date(start.getTime() + 35 * 60_000),
+      packageRate
+    );
+
+    expect(charge.billableDurationMinutes).toBe(35);
+    expect(charge.tableCost).toBe(145.6);
   });
 
   it('rounds partial elapsed minutes up', () => {
     const charge = calculateSessionCharge(
       start,
       new Date(start.getTime() + 30 * 60_000 + 1_000),
-      { category: 'per_minute', hourlyRate: null, perMinuteRate: '10', minimumBillableMinutes: 30 }
+      packageRate
     );
 
     expect(charge.durationMinutes).toBe(31);
-    expect(charge.billableDurationMinutes).toBe(31);
-    expect(charge.tableCost).toBe(310);
+    expect(charge.tableCost).toBe(128.96);
   });
 
   it('keeps hourly whole-hour charging unchanged', () => {
