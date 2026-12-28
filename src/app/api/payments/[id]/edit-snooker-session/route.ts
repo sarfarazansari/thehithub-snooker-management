@@ -95,8 +95,6 @@ export async function PATCH(
         throw new Error("LEGACY_SUCCESS_TOTAL_LOCKED");
       }
       if (amountReceived > 0 && invoice.customerId !== customerId) throw new Error("CUSTOMER_LOCKED");
-      if (totalAmount + 0.01 < amountReceived) throw new Error("TOTAL_BELOW_RECEIVED");
-
       const nextStatus = amountReceived >= totalAmount - 0.01 ? "completed" : amountReceived > 0 ? "partial" : "pending";
       const now = new Date();
       const [updatedInvoice] = await tx.update(payments).set({
@@ -151,7 +149,6 @@ export async function PATCH(
       TABLE_NOT_FOUND: { message: "Selected table does not exist", status: 400 },
       PACKAGE_NOT_FOUND: { message: "Selected pricing package does not exist", status: 400 },
       CUSTOMER_NOT_FOUND: { message: "Selected customer does not exist", status: 400 },
-      TOTAL_BELOW_RECEIVED: { message: "Revised bill cannot be lower than the amount already received", status: 400 },
       CUSTOMER_LOCKED: { message: "Registered customer cannot be changed after receipts have been recorded. You can still correct the player and payer details.", status: 400 },
       LEGACY_PARTIAL_LOCKED: { message: "This older partially paid transaction has no receipt allocations. It cannot be edited safely until its payment history is reconciled.", status: 400 },
       LEGACY_SUCCESS_TOTAL_LOCKED: { message: "This older paid transaction has no receipt allocations. Session details can only be edited if the invoice total stays unchanged.", status: 400 },
