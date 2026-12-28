@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { calculateTax } from "@/lib/tax";
@@ -11,6 +12,23 @@ import { paymentAllocations } from "@/schema/payment-receipts";
 import { pricingPackages } from "@/schema/pricing-packages";
 import { fnbOrders } from "@/schema/fnb";
 import { tables, tableSessions } from "@/schema/tables";
+
+
+
+// table_sessions uses PostgreSQL timestamp WITHOUT time zone columns and the
+// existing data convention is India-local wall time. Convert the incoming ISO
+// instant to an India wall-time string before writing; passing a JS Date here
+// would persist UTC wall time and shift the displayed session by 5h30m.
+function toIndiaWallTime(value: Date): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(value);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}:${part("second")}`;
+}
 
 export async function PATCH(
   request: NextRequest,
@@ -36,6 +54,8 @@ export async function PATCH(
     const payerPhone = String(body.payerPhone || "").trim() || customerPhone;
     const startTime = new Date(body.startTime);
     const endTime = new Date(body.endTime);
+    const startTimeWall = Number.isFinite(startTime.getTime()) ? toIndiaWallTime(startTime) : null;
+    const endTimeWall = Number.isFinite(endTime.getTime()) ? toIndiaWallTime(endTime) : null;
 
     if (!Number.isInteger(sessionId) || sessionId <= 0 || !Number.isInteger(tableId) || tableId <= 0 ||
       !packageId || !customerName) {
@@ -121,8 +141,8 @@ export async function PATCH(
         customerId,
         payerName,
         payerPhone,
-        startTime,
-        endTime,
+        startTime: sql`${startTimeWall}::timestamp`,
+        endTime: sql`${endTimeWall}::timestamp`,
         actualDuration: charge.durationMinutes,
         durationType: charge.rateType,
         pricingPackageId: packageId,
@@ -131,7 +151,7 @@ export async function PATCH(
 
       return {
         invoice: updatedInvoice,
-        session: updatedSession,
+        session: { ...updatedSession, startTime: startTime.toISOString(), endTime: endTime.toISOString() },
         amountReceived,
         outstandingAmount: Math.max(0, totalAmount - amountReceived),
       };
