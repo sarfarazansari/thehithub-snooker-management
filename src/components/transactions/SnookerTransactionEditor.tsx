@@ -64,7 +64,7 @@ const INDIA_UTC_OFFSET_MINUTES = 330;
 // datetime-local values have no timezone. Interpret them in the app's configured
 // timezone rather than the browser/device timezone, then persist the UTC instant.
 function fromLocalInput(value: string) {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/.exec(value);
+  const match = /^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2})$/.exec(value);
   if (!match) return new Date(Number.NaN);
   const [, year, month, day, hour, minute] = match;
   return new Date(
