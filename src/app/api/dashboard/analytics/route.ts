@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 import { payments } from '@/schema/payments';
 import { paymentAllocations } from '@/schema/payment-receipts';
 import { tableSessions, tables } from '@/schema/tables';
-import { and, eq, gte, inArray, lte, notExists, sql } from 'drizzle-orm';
+import { and, eq, inArray, notExists, sql } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -48,8 +48,7 @@ export async function GET(request: NextRequest) {
     if (linkedPaymentIds.length) invoiceConditions.push(inArray(payments.id, linkedPaymentIds));
     // Include standalone invoices only when no session is linked to them.
     invoiceConditions.push(and(
-      gte(payments.createdAt, new Date(`${startDate}T00:00:00+05:30`)),
-      lte(payments.createdAt, new Date(`${endDate}T23:59:59.999+05:30`)),
+      sql`DATE(${payments.createdAt}) BETWEEN ${startDate}::date AND ${endDate}::date`,
       notExists(db.select({ id: tableSessions.id }).from(tableSessions).where(eq(tableSessions.paymentId, payments.id)))
     ));
 
