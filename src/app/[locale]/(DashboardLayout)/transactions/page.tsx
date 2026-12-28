@@ -288,7 +288,8 @@ const TransactionsPage = () => {
       case 'partial':
         return <Badge color="info">Partially paid</Badge>;
       case 'success':
-        return <Badge color="success">{t('Transactions.statuses.success')}</Badge>;
+      case 'completed':
+        return <Badge color="success">{status === 'completed' ? 'Paid' : t('Transactions.statuses.success')}</Badge>;
       case 'failed':
         return <Badge color="failure">{t('Transactions.statuses.failed')}</Badge>;
       case 'cancelled':
@@ -684,13 +685,14 @@ const TransactionsPage = () => {
               <option value="pending">{t('Transactions.statuses.pending')}</option>
               <option value="partial">Partially paid</option>
               <option value="success">{t('Transactions.statuses.success')}</option>
+              <option value="completed">Paid / Completed</option>
               <option value="failed">{t('Transactions.statuses.failed')}</option>
               <option value="cancelled">{t('Transactions.statuses.cancelled')}</option>
             </Select>
           </div>
           <div>
             <Label htmlFor="date-filter" value={t('Transactions.filters.dateRange')} />
-            <Select id="date-filter" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)}>
+            <Select id="date-filter" value={dateFilter} onChange={(e) => { setDateFilter(e.target.value); setDateFrom(''); setDateTo(''); }}>
               <option value="all">{t('Transactions.filters.allTime')}</option>
               <option value="today">{t('Transactions.filters.today')}</option>
               <option value="week">{t('Transactions.filters.last7Days')}</option>
