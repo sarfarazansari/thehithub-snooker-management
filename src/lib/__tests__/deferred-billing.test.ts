@@ -30,6 +30,13 @@ describe('calculateSessionCharge', () => {
     expect(up.tableCost).toBe(16);
   });
 
+  it('allows sessions up to exactly six hours and rejects longer sessions', () => {
+    const packageRate = { category: 'hourly', hourlyRate: '500', perMinuteRate: null };
+    expect(() => calculateSessionCharge(start, new Date(start.getTime() + 360 * 60_000), packageRate)).not.toThrow();
+    expect(() => calculateSessionCharge(start, new Date(start.getTime() + 360 * 60_000 + 1), packageRate))
+      .toThrow('Session duration cannot exceed 6 hours');
+  });
+
   it('rejects invalid time ranges and missing rates', () => {
     expect(() => calculateSessionCharge(
       start, start, { category: 'hourly', hourlyRate: '500', perMinuteRate: null }
