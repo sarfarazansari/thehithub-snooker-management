@@ -14,6 +14,7 @@ type DashboardData = {
     transactions: number; paidTransactions: number; pendingTransactions: number;
   };
   dailyTrend: Array<{ date: string; billed: number; collected: number }>;
+  tableDailyTrend: Array<{ tableId: number; date: string; billed: number; collected: number }>;
   tableRevenue: Array<{ tableId: number; tableName: string; revenue: number; sessions: number; hours: number }>;
   activeSessions: Array<{ id: number; tableId: number; tableName: string | null; customerName: string; startTime: string | null; elapsedMinutes: number }>;
   customerActivity: { uniqueCustomers: number; returningCustomers: number };
@@ -70,6 +71,12 @@ export default function DashboardAnalytics() {
     [data, tableId],
   );
   const tableOptions = data?.tableRevenue || [];
+  const chartTrend = useMemo(
+    () => tableId === 'all'
+      ? data?.dailyTrend || []
+      : (data?.tableDailyTrend || []).filter(row => String(row.tableId) === tableId),
+    [data, tableId],
+  );
   const setPreset = (preset: string) => {
     const end = todayKey();
     setTo(end);
@@ -129,14 +136,24 @@ export default function DashboardAnalytics() {
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
             <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800 xl:col-span-2">
-              <div className="mb-4">
-                <h3 className="font-semibold text-gray-900 dark:text-white">Billed vs collected</h3>
-                <p className="text-xs text-gray-500">Invoices counted once by their associated session business date.</p>
+              <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <h3 className="font-semibold text-gray-900 dark:text-white">Billed vs collected</h3>
+                  <p className="text-xs text-gray-500">
+                    {tableId === 'all'
+                      ? 'Club-wide invoices counted once by their associated session business date.'
+                      : `Invoice billed and collected amounts allocated to ${selectedTable?.tableName || 'the selected table'} by linked session charges.`}
+                  </p>
+                </div>
+                <Select sizing="sm" value={tableId} onChange={e => setTableId(e.target.value)} className="sm:max-w-48">
+                  <option value="all">All tables</option>
+                  {tableOptions.map(table => <option key={table.tableId} value={table.tableId}>{table.tableName}</option>)}
+                </Select>
               </div>
-              {data.dailyTrend.length ? (
+              {chartTrend.length ? (
                 <div className="h-72 w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={data.dailyTrend} margin={{ top: 8, right: 8, left: 4, bottom: 4 }} barGap={5}>
+                    <BarChart data={chartTrend} margin={{ top: 8, right: 8, left: 4, bottom: 4 }} barGap={5}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} />
                       <XAxis
                         dataKey="date"
@@ -164,7 +181,7 @@ export default function DashboardAnalytics() {
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
-              ) : <p className="py-12 text-center text-sm text-gray-500">No invoice activity in this period.</p>}
+              ) : <p className="py-12 text-center text-sm text-gray-500">No invoice activity for this table in the selected period.</p>}
             </div>
 
             <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
