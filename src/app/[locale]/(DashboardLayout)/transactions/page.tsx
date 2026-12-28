@@ -132,6 +132,11 @@ const TransactionsPage = () => {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [dateFilter, setDateFilter] = useState<string>('all');
+  const [methodFilter, setMethodFilter] = useState<string>('all');
+  const [dateFrom, setDateFrom] = useState<string>('');
+  const [dateTo, setDateTo] = useState<string>('');
+  const [pageSize, setPageSize] = useState<number>(25);
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   // Redirect if not authenticated
   useEffect(() => {
@@ -223,6 +228,14 @@ const TransactionsPage = () => {
       );
     }
 
+    // Payment method filter
+    if (methodFilter !== 'all') {
+      filtered = filtered.filter(payment => {
+        const method = (payment.paymentMethod || '').toLowerCase();
+        return methodFilter === 'unrecorded' ? !method : method === methodFilter;
+      });
+    }
+
     // Date filter
     if (dateFilter !== 'all') {
       const now = new Date();
@@ -245,8 +258,23 @@ const TransactionsPage = () => {
       );
     }
 
+    if (dateFrom) {
+      const from = new Date(`${dateFrom}T00:00:00`);
+      filtered = filtered.filter(payment => new Date(payment.createdAt) >= from);
+    }
+    if (dateTo) {
+      const to = new Date(`${dateTo}T23:59:59.999`);
+      filtered = filtered.filter(payment => new Date(payment.createdAt) <= to);
+    }
+
     setFilteredPayments(filtered);
-  }, [payments, statusFilter, searchTerm, dateFilter]);
+    setCurrentPage(1);
+  }, [payments, statusFilter, searchTerm, dateFilter, methodFilter, dateFrom, dateTo]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredPayments.length / pageSize));
+  const paginatedPayments = filteredPayments.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const pageStart = filteredPayments.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const pageEnd = Math.min(currentPage * pageSize, filteredPayments.length);
 
   const showAlert = (type: 'success' | 'error', message: string) => {
     setAlert({ type, message });
@@ -260,7 +288,8 @@ const TransactionsPage = () => {
       case 'partial':
         return <Badge color="info">Partially paid</Badge>;
       case 'success':
-        return <Badge color="success">{t('Transactions.statuses.success')}</Badge>;
+      case 'completed':
+        return <Badge color="success">{status === 'completed' ? 'Paid' : t('Transactions.statuses.success')}</Badge>;
       case 'failed':
         return <Badge color="failure">{t('Transactions.statuses.failed')}</Badge>;
       case 'cancelled':
@@ -648,45 +677,56 @@ const TransactionsPage = () => {
 
       {/* Filters */}
       <CardBox>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-4 gap-4 mb-4">
           <div>
             <Label htmlFor="status-filter" value={t('Transactions.filters.status')} />
-            <Select
-              id="status-filter"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
+            <Select id="status-filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="all">{t('Transactions.filters.allStatus')}</option>
               <option value="pending">{t('Transactions.statuses.pending')}</option>
               <option value="partial">Partially paid</option>
               <option value="success">{t('Transactions.statuses.success')}</option>
+              <option value="completed">Paid / Completed</option>
               <option value="failed">{t('Transactions.statuses.failed')}</option>
               <option value="cancelled">{t('Transactions.statuses.cancelled')}</option>
             </Select>
           </div>
-
           <div>
             <Label htmlFor="date-filter" value={t('Transactions.filters.dateRange')} />
-            <Select
-              id="date-filter"
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
-            >
+            <Select id="date-filter" value={dateFilter} onChange={(e) => { setDateFilter(e.target.value); setDateFrom(''); setDateTo(''); }}>
               <option value="all">{t('Transactions.filters.allTime')}</option>
               <option value="today">{t('Transactions.filters.today')}</option>
               <option value="week">{t('Transactions.filters.last7Days')}</option>
               <option value="month">{t('Transactions.filters.lastMonth')}</option>
             </Select>
           </div>
-
+          <div>
+            <Label htmlFor="method-filter" value="Payment method" />
+            <Select id="method-filter" value={methodFilter} onChange={(e) => setMethodFilter(e.target.value)}>
+              <option value="all">All methods</option>
+              <option value="cash">Cash</option>
+              <option value="gpay">GPay</option>
+              <option value="upi">UPI</option>
+              <option value="card">Card</option>
+              <option value="online">Online</option>
+              <option value="unrecorded">Not specified</option>
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="date-from" value="From date" />
+            <TextInput id="date-from" type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setDateFilter('all'); }} />
+          </div>
+          <div>
+            <Label htmlFor="date-to" value="To date" />
+            <TextInput id="date-to" type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setDateFilter('all'); }} />
+          </div>
           <div className="md:col-span-2">
             <Label htmlFor="search" value={t('Transactions.filters.search')} />
-            <TextInput
-              id="search"
-              placeholder={t('Transactions.filters.searchPlaceholder')}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+            <TextInput id="search" placeholder={t('Transactions.filters.searchPlaceholder')} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+          </div>
+          <div className="flex items-end">
+            <Button color="light" onClick={() => { setStatusFilter('all'); setDateFilter('all'); setMethodFilter('all'); setDateFrom(''); setDateTo(''); setSearchTerm(''); }}>
+              Clear filters
+            </Button>
           </div>
         </div>
 
@@ -737,7 +777,7 @@ const TransactionsPage = () => {
               <Table.HeadCell>{t('Transactions.table.columns.actions')}</Table.HeadCell>
             </Table.Head>
             <Table.Body className="divide-y">
-              {filteredPayments.map((payment) => (
+              {paginatedPayments.map((payment) => (
                 <Table.Row key={payment.id} className="bg-white dark:border-gray-700 dark:bg-gray-800">
                   <Table.Cell>
                     <div className="font-medium text-gray-900 dark:text-white">
@@ -847,6 +887,29 @@ const TransactionsPage = () => {
           {filteredPayments.length === 0 && (
             <div className="text-center py-12">
               <p className="text-bodytext">{t('Transactions.noTransactions')}</p>
+            </div>
+          )}
+          {filteredPayments.length > 0 && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t dark:border-gray-700 px-4 py-4">
+              <div className="flex items-center gap-3 text-sm text-gray-600 dark:text-gray-300">
+                <span>Showing {pageStart}–{pageEnd} of {filteredPayments.length}</span>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="page-size" value="Rows" />
+                  <Select id="page-size" sizing="sm" value={String(pageSize)} onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}>
+                    <option value="10">10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                  </Select>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button size="sm" color="light" disabled={currentPage <= 1} onClick={() => setCurrentPage(1)}>First</Button>
+                <Button size="sm" color="light" disabled={currentPage <= 1} onClick={() => setCurrentPage(page => Math.max(1, page - 1))}>Previous</Button>
+                <span className="text-sm whitespace-nowrap">Page {currentPage} of {totalPages}</span>
+                <Button size="sm" color="light" disabled={currentPage >= totalPages} onClick={() => setCurrentPage(page => Math.min(totalPages, page + 1))}>Next</Button>
+                <Button size="sm" color="light" disabled={currentPage >= totalPages} onClick={() => setCurrentPage(totalPages)}>Last</Button>
+              </div>
             </div>
           )}
         </div>
