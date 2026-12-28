@@ -168,7 +168,7 @@ export default function DashboardAnalytics() {
               <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white">Table-wise revenue</h3>
-                  <p className="text-xs text-gray-500">Session billing from completed or recorded table sessions.</p>
+                  <p className="text-xs text-gray-500">Table-session charges before invoice-level discounts; this is billed usage, not cash collected.</p>
                 </div>
                 <Select sizing="sm" value={tableId} onChange={e => setTableId(e.target.value)} className="sm:max-w-48">
                   <option value="all">All tables</option>
