@@ -121,13 +121,47 @@ export async function GET(request: NextRequest) {
       table.hours += (Number(row.actualDuration) || elapsedMinutes) / 60;
       tableMap.set(row.tableId, table);
     }
-    // Financial totals are counted once per invoice, never once per attached session.
+    // Club-wide trend counts each invoice once. Table trend allocates each invoice
+    // across its linked sessions by session charge, so multi-table invoices are not duplicated.
+    const tableDailyMap = new Map<string, { tableId: number; date: string; billed: number; collected: number }>();
     for (const invoice of eligibleInvoices) {
       const day = invoice.sessionDate;
       const bucket = dailyMap.get(day) || { date: day, billed: 0, collected: 0 };
       bucket.billed += invoice.totalAmount;
       bucket.collected += invoice.amountReceived;
       dailyMap.set(day, bucket);
+    }
+
+    const allLinkedSessions = linkedPaymentIds.length
+      ? await db.select({
+          paymentId: tableSessions.paymentId,
+          tableId: tableSessions.tableId,
+          startDate: sql<string>`to_char(${tableSessions.startTime}, 'YYYY-MM-DD')`,
+          totalCost: tableSessions.totalCost,
+          status: tableSessions.status,
+        }).from(tableSessions).where(inArray(tableSessions.paymentId, linkedPaymentIds))
+      : [];
+    const allSessionsByPayment = new Map<number, typeof allLinkedSessions>();
+    for (const row of allLinkedSessions) {
+      if (row.paymentId === null || row.status === 'cancelled') continue;
+      const rows = allSessionsByPayment.get(row.paymentId) || [];
+      rows.push(row);
+      allSessionsByPayment.set(row.paymentId, rows);
+    }
+    for (const invoice of eligibleInvoices) {
+      const linked = allSessionsByPayment.get(invoice.id) || [];
+      if (!linked.length) continue;
+      const weights = linked.map(row => Math.max(0, Number(row.totalCost) || 0));
+      const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+      linked.forEach((row, index) => {
+        if (row.startDate < startDate || row.startDate > endDate) return;
+        const share = totalWeight > 0 ? weights[index] / totalWeight : 1 / linked.length;
+        const key = `${row.tableId}:${row.startDate}`;
+        const bucket = tableDailyMap.get(key) || { tableId: row.tableId, date: row.startDate, billed: 0, collected: 0 };
+        bucket.billed += invoice.totalAmount * share;
+        bucket.collected += invoice.amountReceived * share;
+        tableDailyMap.set(key, bucket);
+      });
     }
 
     const activeSessions = await db.select({
@@ -168,6 +202,7 @@ export async function GET(request: NextRequest) {
       period: { from: startDate, to: endDate },
       summary,
       dailyTrend: Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date)),
+      tableDailyTrend: Array.from(tableDailyMap.values()).sort((a, b) => a.date.localeCompare(b.date)),
       tableRevenue: Array.from(tableMap.values()).sort((a, b) => b.revenue - a.revenue),
       activeSessions: activeSessions.map(row => ({
         ...row,
