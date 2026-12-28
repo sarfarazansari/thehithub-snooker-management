@@ -118,7 +118,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const { id } = await params;
     const paymentId = parseInt(id);
     const body = await request.json();
-    const { status: normalizedStatus, midtransResponse, paymentMethod } = body;
+    const { status: newStatus, midtransResponse, paymentMethod } = body;
 
     if (!newStatus) {
       return NextResponse.json({ error: 'Status is required' }, { status: 400 });
@@ -133,7 +133,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     const updateData: any = {
-      status: newStatus,
+      status: normalizedStatus,
       updatedAt: new Date(),
     };
 
