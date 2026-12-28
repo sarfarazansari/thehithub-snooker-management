@@ -31,6 +31,7 @@ export type AdjustedBill = {
   totalAmount: number;
 };
 
+export const MAX_SESSION_DURATION_MINUTES = 6 * 60;
 const MINIMUM_FRAME_CHARGE = 100;
 
 const toAmount = (value: number | string | null | undefined, field: string): number => {
@@ -51,6 +52,9 @@ export function calculateSessionCharge(
   }
 
   const durationMinutes = Math.max(1, Math.ceil(elapsedMs / 60000));
+  if (durationMinutes > MAX_SESSION_DURATION_MINUTES) {
+    throw new Error('Session duration cannot exceed 6 hours');
+  }
   const minimumBillableMinutes = Math.max(0, Math.floor(Number(pricingPackage.minimumBillableMinutes || 0)));
   const rateType = pricingPackage.category === 'per_minute' ? 'per_minute' : 'hourly';
   const rate = Number(rateType === 'per_minute' ? pricingPackage.perMinuteRate : pricingPackage.hourlyRate);
