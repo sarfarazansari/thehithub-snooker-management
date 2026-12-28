@@ -118,6 +118,7 @@ const TransactionsPage = () => {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [dateFilter, setDateFilter] = useState<string>('all');
+  const [tableFilter, setTableFilter] = useState<string>('all');
 
   // Redirect if not authenticated
   useEffect(() => {
@@ -190,12 +191,21 @@ const TransactionsPage = () => {
       filtered = filtered.filter(payment => payment.status === statusFilter);
     }
 
+    // Table filter
+    if (tableFilter !== 'all') {
+      filtered = filtered.filter(payment => payment.tableSessions.some(tableSession => String(tableSession.tableId) === tableFilter));
+    }
+
     // Search filter
     if (searchTerm) {
+      const term = searchTerm.toLowerCase();
       filtered = filtered.filter(payment =>
-        payment.transactionId.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        payment.midtransOrderId.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (payment.paymentMethod && payment.paymentMethod.toLowerCase().includes(searchTerm.toLowerCase()))
+        payment.transactionId.toLowerCase().includes(term) ||
+        payment.midtransOrderId.toLowerCase().includes(term) ||
+        (payment.paymentMethod && payment.paymentMethod.toLowerCase().includes(term)) ||
+        (payment.customerName && payment.customerName.toLowerCase().includes(term)) ||
+        payment.tableSessions.some(tableSession => tableSession.customerName.toLowerCase().includes(term)) ||
+        payment.fnbOrders.some(order => (order.customerName || '').toLowerCase().includes(term))
       );
     }
 
@@ -222,7 +232,7 @@ const TransactionsPage = () => {
     }
 
     setFilteredPayments(filtered);
-  }, [payments, statusFilter, searchTerm, dateFilter]);
+  }, [payments, statusFilter, searchTerm, dateFilter, tableFilter]);
 
   const showAlert = (type: 'success' | 'error', message: string) => {
     setAlert({ type, message });
@@ -261,6 +271,37 @@ const TransactionsPage = () => {
       minute: '2-digit',
     });
   };
+
+  const formatSessionTime = (dateString: string | null) => {
+    if (!dateString) return '—';
+    return new Date(dateString).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+  };
+
+  const getSessionDateKey = (dateString: string) => new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(new Date(dateString));
+
+  const formatSessionDate = (dateKey: string) => {
+    const [year, month, day] = dateKey.split('-').map(Number);
+    return new Date(Date.UTC(year, month - 1, day, 12)).toLocaleDateString('en-IN', {
+      day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata'
+    });
+  };
+
+  const availableTables = Array.from(new Map(payments.flatMap(payment => payment.tableSessions.map(tableSession => [
+    String(tableSession.tableId), { id: String(tableSession.tableId), name: tableSession.tableName || ('Table ' + tableSession.tableId) }
+  ] as const))).values()).sort((a, b) => a.name.localeCompare(b.name));
+
+  const groupedTransactions = filteredPayments.reduce<Record<string, Array<{ payment: Payment; tableSession: TableSession | null }>>>((groups, payment) => {
+    const rows = payment.tableSessions.length > 0
+      ? payment.tableSessions.map(tableSession => ({ payment, tableSession }))
+      : payment.fnbOrders.length > 0 ? [{ payment, tableSession: null }] : [];
+    rows.forEach(row => {
+      const dateKey = getSessionDateKey(row.tableSession?.startTime || payment.createdAt);
+      (groups[dateKey] ||= []).push(row);
+    });
+    return groups;
+  }, {});
 
   const handlePayment = async (paymentId: number) => {
     try {
@@ -662,7 +703,7 @@ const TransactionsPage = () => {
 
       {/* Filters */}
       <CardBox>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4">
           <div>
             <Label htmlFor="status-filter" value={t('Transactions.filters.status')} />
             <Select
@@ -689,6 +730,14 @@ const TransactionsPage = () => {
               <option value="today">{t('Transactions.filters.today')}</option>
               <option value="week">{t('Transactions.filters.last7Days')}</option>
               <option value="month">{t('Transactions.filters.lastMonth')}</option>
+            </Select>
+          </div>
+
+          <div>
+            <Label htmlFor="table-filter" value="Table" />
+            <Select id="table-filter" value={tableFilter} onChange={(e) => setTableFilter(e.target.value)}>
+              <option value="all">All tables</option>
+              {availableTables.map(tableOption => <option key={tableOption.id} value={tableOption.id}>{tableOption.name}</option>)}
             </Select>
           </div>
 
@@ -735,122 +784,62 @@ const TransactionsPage = () => {
         </div>
       </CardBox>
 
-      {/* Transactions Table */}
+      {/* Transactions grouped by session date */}
       <CardBox>
-        <div className="overflow-x-auto">
-          <Table hoverable>
-            <Table.Head>
-              <Table.HeadCell>{t('Transactions.table.columns.transactionId')}</Table.HeadCell>
-              <Table.HeadCell>{t('Transactions.table.columns.customer')}</Table.HeadCell>
-              <Table.HeadCell>{t('Transactions.table.columns.tableOrders')}</Table.HeadCell>
-              <Table.HeadCell>{t('Transactions.table.columns.amount')}</Table.HeadCell>
-              <Table.HeadCell>{t('Transactions.table.columns.status')}</Table.HeadCell>
-              <Table.HeadCell>{t('Transactions.table.columns.paymentMethod')}</Table.HeadCell>
-              <Table.HeadCell>{t('Transactions.table.columns.date')}</Table.HeadCell>
-              <Table.HeadCell>{t('Transactions.table.columns.actions')}</Table.HeadCell>
-            </Table.Head>
-            <Table.Body className="divide-y">
-              {filteredPayments.map((payment) => (
-                <Table.Row key={payment.id} className="bg-white dark:border-gray-700 dark:bg-gray-800">
-                  <Table.Cell>
-                    <div className="font-medium text-gray-900 dark:text-white">
-                      {payment.transactionNumber}
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <div className="text-sm">
-                      <div className="font-medium text-gray-900 dark:text-white">
-                        {payment.customerName ||
-                          payment.tableSessions[0]?.customerName ||
-                          payment.fnbOrders[0]?.customerName ||
-                          t('Transactions.table.walkInCustomer')}
-                      </div>
-                      {(payment.customerPhone ||
-                        payment.tableSessions[0]?.customerPhone ||
-                        payment.fnbOrders[0]?.customerPhone) && (
-                          <div className="text-gray-500">
-                            {payment.customerPhone ||
-                              payment.tableSessions[0]?.customerPhone ||
-                              payment.fnbOrders[0]?.customerPhone}
-                          </div>
-                        )}
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <div className="text-sm space-y-1">
-                      {/* Table Sessions */}
-                      {payment.tableSessions.map((session) => (
-                        <div key={session.id} className="flex items-center gap-1">
-                          <Badge color="blue" size="sm">{session.tableName || `${t('Transactions.table.table')} ${session.tableId}`}</Badge>
-                        </div>
+        <div className="space-y-6">
+          {Object.keys(groupedTransactions).sort((a, b) => b.localeCompare(a)).map(dateKey => (
+            <section key={dateKey}>
+              <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 pb-2 mb-3">
+                <h2 className="text-base font-semibold text-gray-900 dark:text-white">{formatSessionDate(dateKey)}</h2>
+                <span className="text-xs text-gray-500">{groupedTransactions[dateKey].length} entries</span>
+              </div>
+              <div className="overflow-x-auto">
+                <Table hoverable>
+                  <Table.Head>
+                    <Table.HeadCell>Customer</Table.HeadCell>
+                    <Table.HeadCell>Table / Order</Table.HeadCell>
+                    <Table.HeadCell>Session time</Table.HeadCell>
+                    <Table.HeadCell>Amount</Table.HeadCell>
+                    <Table.HeadCell>Status</Table.HeadCell>
+                    <Table.HeadCell>Payment method</Table.HeadCell>
+                    <Table.HeadCell>Actions</Table.HeadCell>
+                  </Table.Head>
+                  <Table.Body className="divide-y">
+                    {groupedTransactions[dateKey]
+                      .sort((a, b) => new Date(a.tableSession?.startTime || a.payment.createdAt).getTime() - new Date(b.tableSession?.startTime || b.payment.createdAt).getTime())
+                      .map(({ payment, tableSession }) => (
+                        <Table.Row key={tableSession ? 'session-' + tableSession.id : 'payment-' + payment.id} className="bg-white dark:border-gray-700 dark:bg-gray-800">
+                          <Table.Cell>
+                            <div className="font-medium text-sm text-gray-900 dark:text-white">
+                              {tableSession?.customerName || payment.customerName || payment.fnbOrders[0]?.customerName || t('Transactions.table.walkInCustomer')}
+                            </div>
+                            {(tableSession?.customerPhone || payment.customerPhone) && <div className="text-xs text-gray-500">{tableSession?.customerPhone || payment.customerPhone}</div>}
+                          </Table.Cell>
+                          <Table.Cell>
+                            {tableSession ? <Badge color="blue" size="sm">{tableSession.tableName || ('Table ' + tableSession.tableId)}</Badge> : <Badge color="green" size="sm">F&B order</Badge>}
+                          </Table.Cell>
+                          <Table.Cell>
+                            <div className="text-sm font-medium whitespace-nowrap">
+                              {tableSession ? formatSessionTime(tableSession.startTime) + ' – ' + formatSessionTime(tableSession.endTime) : formatSessionTime(payment.createdAt)}
+                            </div>
+                          </Table.Cell>
+                          <Table.Cell><div className="font-medium">{formatCurrency(tableSession?.totalCost || payment.totalAmount)}</div></Table.Cell>
+                          <Table.Cell>{getStatusBadge(payment.status)}</Table.Cell>
+                          <Table.Cell><div className="text-sm">{payment.paymentMethod || t('Transactions.table.notSpecified')}</div></Table.Cell>
+                          <Table.Cell>
+                            <div className="flex gap-2">
+                              <Button color="secondary" size="xs" onClick={() => openDetailModal(payment)}><IconEye className="w-3 h-3" /></Button>
+                              {payment.status === 'pending' && <Button color="primary" size="xs" onClick={() => openPaymentModal(payment)}><IconCreditCard className="w-3 h-3" /></Button>}
+                            </div>
+                          </Table.Cell>
+                        </Table.Row>
                       ))}
-
-                      {/* F&B Orders */}
-                      {payment.fnbOrders.map((order) => (
-                        <div key={order.id} className="flex items-center gap-1">
-                          <Badge color="green" size="sm">
-                            {t('Transactions.table.order')} #{order.orderNumber.split('-').pop()}
-                          </Badge>
-                        </div>
-                      ))}
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <div className="font-medium">
-                      {formatCurrency(payment.totalAmount)}
-                    </div>
-                    <div className="text-xs text-gray-500 space-y-0.5">
-                      {parseFloat(payment.tableAmount) > 0 && (
-                        <div>{t('Transactions.table.table')}: {formatCurrency(payment.tableAmount)}</div>
-                      )}
-                      {parseFloat(payment.fnbAmount) > 0 && (
-                        <div>F&B: {formatCurrency(payment.fnbAmount)}</div>
-                      )}
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell>
-                    {getStatusBadge(payment.status)}
-                  </Table.Cell>
-                  <Table.Cell>
-                    <div className="text-sm">
-                      {payment.paymentMethod || t('Transactions.table.notSpecified')}
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <div className="text-sm">
-                      {formatDateTime(payment.createdAt)}
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <div className="flex gap-2">
-                      <Button
-                        color="secondary"
-                        size="xs"
-                        onClick={() => openDetailModal(payment)}
-                      >
-                        <IconEye className="w-3 h-3" />
-                      </Button>
-                      {payment.status === 'pending' && (
-                        <Button
-                          color="primary"
-                          size="xs"
-                          onClick={() => openPaymentModal(payment)}
-                        >
-                          <IconCreditCard className="w-3 h-3" />
-                        </Button>
-                      )}
-                    </div>
-                  </Table.Cell>
-                </Table.Row>
-              ))}
-            </Table.Body>
-          </Table>
-
-          {filteredPayments.length === 0 && (
-            <div className="text-center py-12">
-              <p className="text-bodytext">{t('Transactions.noTransactions')}</p>
-            </div>
-          )}
+                  </Table.Body>
+                </Table>
+              </div>
+            </section>
+          ))}
+          {Object.keys(groupedTransactions).length === 0 && <div className="text-center py-12"><p className="text-bodytext">{t('Transactions.noTransactions')}</p></div>}
         </div>
       </CardBox>
 
