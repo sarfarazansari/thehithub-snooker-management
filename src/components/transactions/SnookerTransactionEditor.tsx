@@ -90,32 +90,62 @@ function toLocalInput(value: string | null) {
 
 function calculatePreview(start: string, end: string, pricing: PackageOption | undefined, tax: TaxSettings, adjustments: { discountAmount: string; roundOffAmount: string; manualOverrideAmount: string; adjustmentReason: string }) {
   if (!start || !end || !pricing) return null;
+
+  let charge;
   try {
-    const charge = calculateSessionCharge(
+    charge = calculateSessionCharge(
       fromLocalInput(start),
       fromLocalInput(end),
       pricing,
     );
-    const taxAmount = tax.enabled && tax.applyToTables
-      ? charge.tableCost * (tax.percentage / 100)
-      : 0;
-    const adjusted = calculateAdjustedBill(charge.tableCost + taxAmount, adjustments);
-    return {
-      durationMinutes: charge.durationMinutes,
-      billableMinutes: charge.billableDurationMinutes,
-      tableAmount: charge.tableCost,
-      taxAmount,
-      ...adjusted,
-      validationError: null as string | null,
-    };
   } catch (previewError) {
-    const message = previewError instanceof Error ? previewError.message : "Invalid billing adjustments";
+    const message = previewError instanceof Error ? previewError.message : "Invalid session times or pricing package";
     return {
       durationMinutes: 0,
       billableMinutes: 0,
       tableAmount: 0,
       taxAmount: 0,
       calculatedAmount: 0,
+      discountAmount: Number(adjustments.discountAmount || 0),
+      roundOffAmount: Number(adjustments.roundOffAmount || 0),
+      manualOverrideAmount: adjustments.manualOverrideAmount === "" ? null : Number(adjustments.manualOverrideAmount),
+      adjustmentReason: adjustments.adjustmentReason,
+      totalAmount: 0,
+      validationError: message,
+    };
+  }
+
+  const taxAmount = tax.enabled && tax.applyToTables
+    ? charge.tableCost * (tax.percentage / 100)
+    : 0;
+  const hasAdjustment = Number(adjustments.discountAmount || 0) !== 0 ||
+    Number(adjustments.roundOffAmount || 0) !== 0 ||
+    adjustments.manualOverrideAmount !== "";
+  const reasonMissing = hasAdjustment && !adjustments.adjustmentReason.trim();
+
+  try {
+    // Keep the live amount preview useful while the user is still typing the
+    // required reason. The real reason is still validated before saving.
+    const adjusted = calculateAdjustedBill(charge.tableCost + taxAmount, {
+      ...adjustments,
+      adjustmentReason: reasonMissing ? "Preview only" : adjustments.adjustmentReason,
+    });
+    return {
+      durationMinutes: charge.durationMinutes,
+      billableMinutes: charge.billableDurationMinutes,
+      tableAmount: charge.tableCost,
+      taxAmount,
+      ...adjusted,
+      validationError: reasonMissing ? "A reason is required when applying billing adjustments" : null,
+    };
+  } catch (previewError) {
+    const message = previewError instanceof Error ? previewError.message : "Invalid billing adjustments";
+    return {
+      durationMinutes: charge.durationMinutes,
+      billableMinutes: charge.billableDurationMinutes,
+      tableAmount: charge.tableCost,
+      taxAmount,
+      calculatedAmount: Math.round((charge.tableCost + taxAmount) * 100) / 100,
       discountAmount: Number(adjustments.discountAmount || 0),
       roundOffAmount: Number(adjustments.roundOffAmount || 0),
       manualOverrideAmount: adjustments.manualOverrideAmount === "" ? null : Number(adjustments.manualOverrideAmount),
