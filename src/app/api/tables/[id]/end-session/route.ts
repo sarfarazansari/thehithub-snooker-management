@@ -4,6 +4,7 @@ import { tables, tableSessions } from '@/schema/tables';
 import { fnbOrders } from '@/schema/fnb';
 import { eq, and, gte, isNull } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
+import { MAX_SESSION_DURATION_MINUTES } from '@/lib/deferred-billing';
 
 export async function POST(
   _request: Request,
@@ -25,6 +26,7 @@ export async function POST(
 
       const endTime = new Date();
       const calculatedDuration = Math.max(0, Math.floor((endTime.getTime() - new Date(active.startTime).getTime()) / 60000));
+      if (calculatedDuration > MAX_SESSION_DURATION_MINUTES) throw new Error('SESSION_EXCEEDS_MAX_DURATION');
       const [updated] = await tx.update(tableSessions).set({
         endTime,
         actualDuration: active.actualDuration ?? calculatedDuration,
@@ -45,6 +47,9 @@ export async function POST(
     return NextResponse.json({ session: endedSession, message: 'Session ended. Table is available.' });
   } catch (error) {
     const code = error instanceof Error ? error.message : '';
+    if (code === 'SESSION_EXCEEDS_MAX_DURATION') {
+      return NextResponse.json({ error: 'Session duration cannot exceed 6 hours. Correct the session start time before ending it.' }, { status: 400 });
+    }
     if (code === 'NO_ACTIVE_SESSION' || code === 'SESSION_ALREADY_ENDED') {
       return NextResponse.json({ error: 'No active session found for this table' }, { status: 409 });
     }
