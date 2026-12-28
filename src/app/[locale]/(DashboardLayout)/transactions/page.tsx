@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
 import { useSession } from "next-auth/react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useTranslations } from 'next-intl';
 import CardBox from "@/components/shared/CardBox";
 import { Button, Badge, Table, Modal, Alert, Select, Label, TextInput } from "flowbite-react";
@@ -101,6 +101,7 @@ const TransactionsPage = () => {
   const sessionHook = useSession();
   const { data: session, status } = sessionHook || { data: null, status: 'loading' };
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const t = useTranslations();
   const tAlerts = useTranslations('Alerts');
@@ -129,15 +130,39 @@ const TransactionsPage = () => {
   });
 
   // Filter states
-  const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [dateFilter, setDateFilter] = useState<string>('today');
-  const [tableFilter, setTableFilter] = useState<string>('all');
-  const [methodFilter, setMethodFilter] = useState<string>('all');
-  const [dateFrom, setDateFrom] = useState<string>('');
-  const [dateTo, setDateTo] = useState<string>('');
-  const [pageSize, setPageSize] = useState<number>(25);
-  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [statusFilter, setStatusFilter] = useState<string>(() => searchParams.get('status') || 'all');
+  const [searchTerm, setSearchTerm] = useState(() => searchParams.get('q') || '');
+  const [dateFilter, setDateFilter] = useState<string>(() => searchParams.get('date') || 'today');
+  const [tableFilter, setTableFilter] = useState<string>(() => searchParams.get('table') || 'all');
+  const [methodFilter, setMethodFilter] = useState<string>(() => searchParams.get('method') || 'all');
+  const [dateFrom, setDateFrom] = useState<string>(() => searchParams.get('from') || '');
+  const [dateTo, setDateTo] = useState<string>(() => searchParams.get('to') || '');
+  const [pageSize, setPageSize] = useState<number>(() => {
+    const value = Number(searchParams.get('size') || 25);
+    return [10, 25, 50, 100].includes(value) ? value : 25;
+  });
+  const [currentPage, setCurrentPage] = useState<number>(() => Math.max(1, Number(searchParams.get('page') || 1) || 1));
+
+  // Keep every list control in the URL so refreshes and shared links restore the same view.
+  useEffect(() => {
+    const params = new URLSearchParams(searchParams.toString());
+    const values: Record<string, string> = {
+      status: statusFilter, date: dateFilter, method: methodFilter, table: tableFilter,
+      q: searchTerm, from: dateFrom, to: dateTo, size: String(pageSize), page: String(currentPage),
+    };
+    const defaults: Record<string, string> = {
+      status: 'all', date: 'today', method: 'all', table: 'all',
+      q: '', from: '', to: '', size: '25', page: '1',
+    };
+    Object.entries(values).forEach(([key, value]) => {
+      if (!value || value === defaults[key]) params.delete(key);
+      else params.set(key, value);
+    });
+    const query = params.toString();
+    const nextUrl = query ? pathname + '?' + query : pathname;
+    const currentUrl = window.location.pathname + window.location.search;
+    if (nextUrl !== currentUrl) router.replace(nextUrl, { scroll: false });
+  }, [statusFilter, dateFilter, methodFilter, tableFilter, searchTerm, dateFrom, dateTo, pageSize, currentPage, pathname, router, searchParams]);
 
   // Redirect if not authenticated
   useEffect(() => {
@@ -287,7 +312,6 @@ const TransactionsPage = () => {
     }
 
     setFilteredPayments(filtered);
-    setCurrentPage(1);
   }, [payments, statusFilter, searchTerm, dateFilter, methodFilter, dateFrom, dateTo, tableFilter]);
 
   const showAlert = (type: 'success' | 'error', message: string) => {
@@ -393,7 +417,10 @@ const TransactionsPage = () => {
         setSelectedPayment(payment);
         setShowPaymentModal(true);
         // Clean up the URL param
-        router.replace(window.location.pathname, { scroll: false });
+        const params = new URLSearchParams(window.location.search);
+        params.delete("paymentId");
+        const query = params.toString();
+        router.replace(query ? window.location.pathname + "?" + query : window.location.pathname, { scroll: false });
       }
     }
   }, [payments, searchParams]);
@@ -716,7 +743,7 @@ const TransactionsPage = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-4 mb-4">
           <div>
             <Label htmlFor="status-filter" value={t('Transactions.filters.status')} />
-            <Select id="status-filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <Select id="status-filter" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setCurrentPage(1); }}>
               <option value="all">{t('Transactions.filters.allStatus')}</option>
               <option value="pending">{t('Transactions.statuses.pending')}</option>
               <option value="partial">Partially paid</option>
@@ -727,7 +754,7 @@ const TransactionsPage = () => {
           </div>
           <div>
             <Label htmlFor="date-filter" value={t('Transactions.filters.dateRange')} />
-            <Select id="date-filter" value={dateFilter} onChange={(e) => { setDateFilter(e.target.value); if (e.target.value !== 'custom') { setDateFrom(''); setDateTo(''); } }}>
+            <Select id="date-filter" value={dateFilter} onChange={(e) => { setDateFilter(e.target.value); setCurrentPage(1); if (e.target.value !== 'custom') { setDateFrom(''); setDateTo(''); } }}>
               <option value="today">Today</option>
               <option value="yesterday">Yesterday</option>
               <option value="last3">Last 3 days</option>
@@ -739,7 +766,7 @@ const TransactionsPage = () => {
           </div>
           <div>
             <Label htmlFor="method-filter" value="Payment method" />
-            <Select id="method-filter" value={methodFilter} onChange={(e) => setMethodFilter(e.target.value)}>
+            <Select id="method-filter" value={methodFilter} onChange={(e) => { setMethodFilter(e.target.value); setCurrentPage(1); }}>
               <option value="all">All methods</option>
               <option value="cash">Cash</option>
               <option value="gpay">GPay</option>
@@ -752,23 +779,23 @@ const TransactionsPage = () => {
           {dateFilter === 'custom' && <>
             <div>
               <Label htmlFor="date-from" value="Start date" />
-              <TextInput id="date-from" type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} />
+              <TextInput id="date-from" type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => { setDateFrom(e.target.value); setCurrentPage(1); }} />
             </div>
             <div>
               <Label htmlFor="date-to" value="End date" />
-              <TextInput id="date-to" type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} />
+              <TextInput id="date-to" type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => { setDateTo(e.target.value); setCurrentPage(1); }} />
             </div>
           </>}
           <div>
             <Label htmlFor="table-filter" value="Table" />
-            <Select id="table-filter" value={tableFilter} onChange={(e) => setTableFilter(e.target.value)}><option value="all">All tables</option>{availableTables.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</Select>
+            <Select id="table-filter" value={tableFilter} onChange={(e) => { setTableFilter(e.target.value); setCurrentPage(1); }}><option value="all">All tables</option>{availableTables.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</Select>
           </div>
           <div className="md:col-span-2">
             <Label htmlFor="search" value={t('Transactions.filters.search')} />
-            <TextInput id="search" placeholder={t('Transactions.filters.searchPlaceholder')} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+            <TextInput id="search" placeholder={t('Transactions.filters.searchPlaceholder')} value={searchTerm} onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }} />
           </div>
           <div className="flex items-end">
-            <Button color="light" onClick={() => { setStatusFilter('all'); setDateFilter('today'); setMethodFilter('all'); setDateFrom(''); setDateTo(''); setSearchTerm(''); }}>
+            <Button color="light" onClick={() => { setStatusFilter('all'); setDateFilter('today'); setMethodFilter('all'); setTableFilter('all'); setDateFrom(''); setDateTo(''); setSearchTerm(''); setCurrentPage(1); }}>
               Clear filters
             </Button>
           </div>
