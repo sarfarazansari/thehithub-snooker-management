@@ -112,6 +112,7 @@ export async function GET(request: NextRequest) {
     activeTables.forEach(table => tableMap.set(table.id, { tableId: table.id, tableName: table.name, revenue: 0, sessions: 0, hours: 0 }));
     const dailyMap = new Map<string, { date: string; billed: number; collected: number }>();
     for (const row of sessionRows) {
+      if (row.status === 'cancelled') continue;
       const name = row.tableName || `Table ${row.tableId}`;
       const table = tableMap.get(row.tableId) || { tableId: row.tableId, tableName: name, revenue: 0, sessions: 0, hours: 0 };
       table.revenue += Number(row.totalCost) || 0;
@@ -142,6 +143,7 @@ export async function GET(request: NextRequest) {
 
     const customers = new Map<string, { name: string; visits: number }>();
     for (const row of sessionRows) {
+      if (row.status === 'cancelled') continue;
       const key = row.customerId ? `id:${row.customerId}` : row.customerPhone ? `phone:${row.customerPhone}` : `name:${row.customerName.toLowerCase()}`;
       const current = customers.get(key) || { name: row.customerName, visits: 0 };
       current.visits += 1;
