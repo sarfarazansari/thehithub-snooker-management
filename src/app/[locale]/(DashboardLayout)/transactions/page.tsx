@@ -782,7 +782,7 @@ const TransactionsPage = () => {
             <div className="text-2xl font-bold text-primary">{filteredPayments.length}</div>
           </div>
           <div className="bg-lightsuccess p-4 rounded-lg">
-            <div className="text-sm text-success">{t('Transactions.stats.successful')}</div>
+            <div className="text-sm text-success">Paid transactions</div>
             <div className="text-2xl font-bold text-success">
               {filteredPayments.filter(p => p.status === 'completed' || p.status === 'success').length}
             </div>
