@@ -15,7 +15,8 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
-    const status = searchParams.get('status');
+    const requestedStatus = searchParams.get('status');
+    const status = requestedStatus === 'success' ? 'completed' : requestedStatus;
     const sessionId = searchParams.get('sessionId');
     const orderId = searchParams.get('orderId');
 
@@ -150,7 +151,7 @@ export async function GET(request: NextRequest) {
 
         const allocatedAmount = allAllocations.filter((allocation) => allocation.paymentId === payment.id)
           .reduce((sum, allocation) => sum + Number(allocation.amount), 0);
-        const amountReceived = allocatedAmount || (payment.status === 'success' ? Number(payment.totalAmount) : 0);
+        const amountReceived = allocatedAmount || (payment.status === 'success' || payment.status === 'completed' ? Number(payment.totalAmount) : 0);
 
         return {
           ...payment,

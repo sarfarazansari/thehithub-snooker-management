@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
       for (const allocation of allocations) {
         const invoice = invoices.find((item) => item.id === allocation.paymentId)!;
         const allocated = existing.filter((item) => item.paymentId === allocation.paymentId).reduce((sum, item) => sum + Number(item.amount), 0);
-        const received = allocated || (invoice.status === 'success' ? Number(invoice.totalAmount) : 0);
+        const received = allocated || (invoice.status === 'success' || invoice.status === 'completed' ? Number(invoice.totalAmount) : 0);
         if (invoice.status === 'cancelled' || invoice.status === 'failed' || allocation.amount > Number(invoice.totalAmount) - received + 0.01) throw new Error('ALLOCATION_EXCEEDS_DUE');
       }
       const [newReceipt] = await tx.insert(paymentReceipts).values({
@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
         const invoice = invoices.find((item) => item.id === allocation.paymentId)!;
         const prior = existing.filter((item) => item.paymentId === allocation.paymentId).reduce((sum, item) => sum + Number(item.amount), 0);
         await tx.update(payments).set({
-          status: prior + allocation.amount >= Number(invoice.totalAmount) - 0.01 ? 'success' : 'partial',
+          status: prior + allocation.amount >= Number(invoice.totalAmount) - 0.01 ? 'completed' : 'partial',
           paymentMethod: invoice.paymentMethod && invoice.paymentMethod !== method ? 'multiple' : method,
           updatedAt: new Date(),
         }).where(eq(payments.id, allocation.paymentId));
