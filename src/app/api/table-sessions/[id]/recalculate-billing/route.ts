@@ -25,6 +25,10 @@ export async function POST(
     const body = await request.json();
     const { actualDuration } = body;
 
+    if (!Number.isInteger(actualDuration) || actualDuration <= 0 || actualDuration > 360) {
+      return NextResponse.json({ error: 'Session duration must be between 1 minute and 6 hours' }, { status: 400 });
+    }
+
     if (typeof actualDuration !== 'number') {
       return NextResponse.json({
         error: 'Actual duration is required'
