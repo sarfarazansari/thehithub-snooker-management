@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 import { payments } from '@/schema/payments';
 import { paymentAllocations } from '@/schema/payment-receipts';
 import { tableSessions, tables } from '@/schema/tables';
-import { and, eq, gte, inArray, isNull, lte, notExists, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, lte, notExists, sql } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     const endDate = params.get('to') || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
     const startDate = params.get('from') || endDate;
     if (!datePattern.test(startDate) || !datePattern.test(endDate) || startDate > endDate) {
-      return NextResponse.json({ error: 'Invalid date range or table filter' }, { status: 400 });
+      return NextResponse.json({ error: 'Invalid date range' }, { status: 400 });
     }
 
     // Session dates are the business date used by the Transactions screen (Asia/Kolkata).
@@ -32,8 +32,8 @@ export async function GET(request: NextRequest) {
       customerName: tableSessions.customerName,
       customerPhone: tableSessions.customerPhone,
       customerId: tableSessions.customerId,
-      startTime: sql<string>\`to_char(\${tableSessions.startTime}, 'YYYY-MM-DD\"T\"HH24:MI:SS') || '+05:30'\`,
-      endTime: sql<string | null>\`CASE WHEN \${tableSessions.endTime} IS NULL THEN NULL ELSE to_char(\${tableSessions.endTime}, 'YYYY-MM-DD\"T\"HH24:MI:SS') || '+05:30' END\`,
+      startTime: sql<string>`to_char(${tableSessions.startTime}, 'YYYY-MM-DD\"T\"HH24:MI:SS') || '+05:30'`,
+      endTime: sql<string | null>`CASE WHEN ${tableSessions.endTime} IS NULL THEN NULL ELSE to_char(${tableSessions.endTime}, 'YYYY-MM-DD\"T\"HH24:MI:SS') || '+05:30' END`,
       actualDuration: tableSessions.actualDuration,
       totalCost: tableSessions.totalCost,
       paymentId: tableSessions.paymentId,
@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
       .orderBy(tableSessions.startTime);
 
     const linkedPaymentIds = Array.from(new Set(sessionRows.map(row => row.paymentId).filter((id): id is number => id !== null)));
-    const invoiceConditions: Array<ReturnType<typeof eq> | ReturnType<typeof and>> = [];
+    const invoiceConditions: any[] = [];
     if (linkedPaymentIds.length) invoiceConditions.push(inArray(payments.id, linkedPaymentIds));
     // Include standalone invoices only when no session is linked to them.
     invoiceConditions.push(and(
@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
       customerName: payments.customerName,
       totalAmount: payments.totalAmount,
       status: payments.status,
-      createdAt: sql<string>\`to_char(\${payments.createdAt}, 'YYYY-MM-DD\"T\"HH24:MI:SS') || '+05:30'\`,
+      createdAt: sql<string>`to_char(${payments.createdAt}, 'YYYY-MM-DD\"T\"HH24:MI:SS') || '+05:30'`,
       paymentMethod: payments.paymentMethod,
     }).from(payments).where(and(...invoiceConditions));
 
@@ -132,7 +132,7 @@ export async function GET(request: NextRequest) {
       tableId: tableSessions.tableId,
       tableName: tables.name,
       customerName: tableSessions.customerName,
-      startTime: sql<string>\`to_char(\${tableSessions.startTime}, 'YYYY-MM-DD\"T\"HH24:MI:SS') || '+05:30'\`,
+      startTime: sql<string>`to_char(${tableSessions.startTime}, 'YYYY-MM-DD\"T\"HH24:MI:SS') || '+05:30'`,
       totalCost: tableSessions.totalCost,
     }).from(tableSessions)
       .leftJoin(tables, eq(tableSessions.tableId, tables.id))
