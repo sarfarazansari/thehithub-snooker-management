@@ -301,9 +301,9 @@ const TransactionsPage = () => {
         return <Badge color="warning">{t('Transactions.statuses.pending')}</Badge>;
       case 'partial':
         return <Badge color="info">Partially paid</Badge>;
-      case 'success':
+      case 'success': // Legacy status fallback; production data is normalized to completed.
       case 'completed':
-        return <Badge color="success">{status === 'completed' ? 'Paid' : t('Transactions.statuses.success')}</Badge>;
+        return <Badge color="success">Paid</Badge>;
       case 'failed':
         return <Badge color="failure">{t('Transactions.statuses.failed')}</Badge>;
       case 'cancelled':
@@ -721,8 +721,7 @@ const TransactionsPage = () => {
               <option value="all">{t('Transactions.filters.allStatus')}</option>
               <option value="pending">{t('Transactions.statuses.pending')}</option>
               <option value="partial">Partially paid</option>
-              <option value="success">{t('Transactions.statuses.success')}</option>
-              <option value="completed">Paid / Completed</option>
+              <option value="completed">Paid</option>
               <option value="failed">{t('Transactions.statuses.failed')}</option>
               <option value="cancelled">{t('Transactions.statuses.cancelled')}</option>
             </Select>
@@ -785,7 +784,7 @@ const TransactionsPage = () => {
           <div className="bg-lightsuccess p-4 rounded-lg">
             <div className="text-sm text-success">{t('Transactions.stats.successful')}</div>
             <div className="text-2xl font-bold text-success">
-              {filteredPayments.filter(p => p.status === 'success' || p.status === 'completed').length}
+              {filteredPayments.filter(p => p.status === 'completed' || p.status === 'success').length}
             </div>
           </div>
           <div className="bg-lightwarning p-4 rounded-lg">
@@ -795,14 +794,19 @@ const TransactionsPage = () => {
             </div>
           </div>
           <div className="bg-lightinfo p-4 rounded-lg">
-            <div className="text-sm text-info">{t('Transactions.stats.revenue')}</div>
+            <div className="text-sm text-info">Total Billed</div>
             <div className="text-2xl font-bold text-info">
               {formatCurrency(
                 filteredPayments
-                  .filter(p => p.status === 'success' || p.status === 'completed' || p.status === 'partial')
-                  .reduce((sum, p) => sum + Number(p.amountReceived || 0), 0)
+                  .filter(p => !['failed', 'cancelled'].includes(p.status))
+                  .reduce((sum, p) => sum + Number(p.totalAmount || 0), 0)
                   .toString()
               )}
+            </div>
+            <div className="mt-1 text-xs text-bodytext">
+              Collected: {formatCurrency(filteredPayments.reduce((sum, p) => sum + Number(p.amountReceived || 0), 0).toString())}
+              {' · '}
+              Outstanding: {formatCurrency(filteredPayments.reduce((sum, p) => sum + Number(p.outstandingAmount || 0), 0).toString())}
             </div>
           </div>
         </div>
