@@ -290,11 +290,6 @@ const TransactionsPage = () => {
     setCurrentPage(1);
   }, [payments, statusFilter, searchTerm, dateFilter, methodFilter, dateFrom, dateTo, tableFilter]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredPayments.length / pageSize));
-  const paginatedPayments = filteredPayments.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const pageStart = filteredPayments.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
-  const pageEnd = Math.min(currentPage * pageSize, filteredPayments.length);
-
   const showAlert = (type: 'success' | 'error', message: string) => {
     setAlert({ type, message });
     setTimeout(() => setAlert(null), 5000);
@@ -341,6 +336,23 @@ const TransactionsPage = () => {
   const formatSessionDate = (dateKey: string) => { const [year, month, day] = dateKey.split('-').map(Number); return new Date(Date.UTC(year, month - 1, day, 12)).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }); };
   const availableTables = Array.from(new Map(payments.flatMap(payment => payment.tableSessions.map(item => [String(item.tableId), { id: String(item.tableId), name: item.tableName || ('Table ' + item.tableId) }] as const))).values()).sort((a, b) => a.name.localeCompare(b.name));
   const groupedTransactions = filteredPayments.reduce<Record<string, Array<{ payment: Payment; tableSession: TableSession | null }>>>((groups, payment) => { const rows = payment.tableSessions.length ? payment.tableSessions.map(tableSession => ({ payment, tableSession })) : payment.fnbOrders.length ? [{ payment, tableSession: null }] : []; rows.forEach(row => { const key = getSessionDateKey(row.tableSession?.startTime || row.payment.createdAt); (groups[key] ||= []).push(row); }); return groups; }, {});
+  // Paginate individual transaction rows while keeping their date grouping intact.
+  const sortedTransactionRows = Object.entries(groupedTransactions)
+    .sort(([dateA], [dateB]) => dateB.localeCompare(dateA))
+    .flatMap(([dateKey, rows]) => rows
+      .sort((a, b) => new Date(a.tableSession?.startTime || a.payment.createdAt).getTime() - new Date(b.tableSession?.startTime || b.payment.createdAt).getTime())
+      .map(row => ({ dateKey, ...row })));
+  const totalPages = Math.max(1, Math.ceil(sortedTransactionRows.length / pageSize));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const pageStart = sortedTransactionRows.length === 0 ? 0 : (safeCurrentPage - 1) * pageSize + 1;
+  const pageEnd = Math.min(safeCurrentPage * pageSize, sortedTransactionRows.length);
+  const paginatedGroupedTransactions = sortedTransactionRows
+    .slice((safeCurrentPage - 1) * pageSize, safeCurrentPage * pageSize)
+    .reduce<Record<string, Array<{ payment: Payment; tableSession: TableSession | null }>>>((groups, row) => {
+      (groups[row.dateKey] ||= []).push({ payment: row.payment, tableSession: row.tableSession });
+      return groups;
+    }, {});
+
 
   const handlePayment = async (paymentId: number) => {
     const amount = Number(paymentAmount);
@@ -798,18 +810,35 @@ const TransactionsPage = () => {
 
       {/* Transactions grouped by session date */}
       <CardBox><div className="space-y-6">
-        {Object.keys(groupedTransactions).sort((a,b)=>b.localeCompare(a)).map(dateKey=><section key={dateKey}>
-          <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 pb-2 mb-3"><h2 className="text-base font-semibold text-gray-900 dark:text-white">{formatSessionDate(dateKey)}</h2><span className="text-xs text-gray-500">{groupedTransactions[dateKey].length} entries</span></div>
+        {Object.keys(paginatedGroupedTransactions).sort((a,b)=>b.localeCompare(a)).map(dateKey=><section key={dateKey}>
+          <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 pb-2 mb-3"><h2 className="text-base font-semibold text-gray-900 dark:text-white">{formatSessionDate(dateKey)}</h2><span className="text-xs text-gray-500">{paginatedGroupedTransactions[dateKey].length} entries</span></div>
           <div className="overflow-x-auto"><Table hoverable><Table.Head><Table.HeadCell>Customer</Table.HeadCell><Table.HeadCell>Table / Order</Table.HeadCell><Table.HeadCell>Session time</Table.HeadCell><Table.HeadCell>Amount</Table.HeadCell><Table.HeadCell>Status</Table.HeadCell><Table.HeadCell>Payment method</Table.HeadCell><Table.HeadCell>Actions</Table.HeadCell></Table.Head><Table.Body className="divide-y">
-          {groupedTransactions[dateKey].sort((a,b)=>new Date(a.tableSession?.startTime||a.payment.createdAt).getTime()-new Date(b.tableSession?.startTime||b.payment.createdAt).getTime()).map(({payment,tableSession})=><Table.Row key={tableSession?'session-'+tableSession.id:'payment-'+payment.id} className="bg-white dark:border-gray-700 dark:bg-gray-800">
+          {paginatedGroupedTransactions[dateKey].map(({payment,tableSession})=><Table.Row key={tableSession?'session-'+tableSession.id:'payment-'+payment.id} className="bg-white dark:border-gray-700 dark:bg-gray-800">
             <Table.Cell><div className="font-medium text-sm text-gray-900 dark:text-white">{tableSession?.customerName||payment.customerName||payment.fnbOrders[0]?.customerName||t('Transactions.table.walkInCustomer')}</div>{(tableSession?.customerPhone||payment.customerPhone)&&<div className="text-xs text-gray-500">{tableSession?.customerPhone||payment.customerPhone}</div>}</Table.Cell>
             <Table.Cell>{tableSession?<Badge color="blue" size="sm">{tableSession.tableName||('Table '+tableSession.tableId)}</Badge>:<Badge color="green" size="sm">F&B order</Badge>}</Table.Cell>
             <Table.Cell><div className="text-sm font-medium whitespace-nowrap">{tableSession?formatSessionTime(tableSession.startTime)+' – '+formatSessionTime(tableSession.endTime):formatSessionTime(payment.createdAt)}</div></Table.Cell><Table.Cell><div className="font-medium">{formatCurrency(tableSession?.totalCost||payment.totalAmount)}</div><div className="text-xs text-gray-500">Received: {formatCurrency(String(payment.amountReceived||0))}</div><div className="text-xs text-gray-500">Due: {formatCurrency(String(payment.outstandingAmount??payment.totalAmount))}</div></Table.Cell><Table.Cell>{getStatusBadge(payment.status)}</Table.Cell><Table.Cell><div className="text-sm">{payment.paymentMethod||t('Transactions.table.notSpecified')}</div></Table.Cell><Table.Cell><div className="flex gap-2"><Button color="secondary" size="xs" onClick={()=>openDetailModal(payment)}><IconEye className="w-3 h-3"/></Button>{(payment.status==='pending'||payment.status==='partial')&&<Button color="primary" size="xs" onClick={()=>openPaymentModal(payment)}><IconCreditCard className="w-3 h-3"/></Button>}{payment.tableSessions.length===1&&payment.fnbOrders.length===0&&Number(payment.fnbAmount)===0&&!['cancelled','failed'].includes(payment.status)&&<SnookerTransactionEditor payment={payment} onSaved={async()=>{await fetchPayments();showAlert('success','Snooker transaction updated successfully.');}}/>}</div></Table.Cell>
           </Table.Row>)}
           </Table.Body></Table></div>
         </section>)}
-        {Object.keys(groupedTransactions).length===0&&<div className="text-center py-12"><p className="text-bodytext">{t('Transactions.noTransactions')}</p></div>}
-      </div></CardBox>
+        {sortedTransactionRows.length===0&&<div className="text-center py-12"><p className="text-bodytext">{t('Transactions.noTransactions')}</p></div>}
+      </div>
+        {sortedTransactionRows.length > 0 && <div className="flex flex-col gap-3 border-t border-gray-200 dark:border-gray-700 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3 text-sm text-gray-600 dark:text-gray-400">
+            <span>Showing {pageStart}–{pageEnd} of {sortedTransactionRows.length}</span>
+            <div className="flex items-center gap-2">
+              <Label htmlFor="transactions-page-size">Rows</Label>
+              <Select id="transactions-page-size" sizing="sm" value={String(pageSize)} onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}>
+                <option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option>
+              </Select>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button color="light" size="sm" disabled={safeCurrentPage <= 1} onClick={() => setCurrentPage(page => Math.max(1, page - 1))}>Previous</Button>
+            <span className="text-sm text-gray-600 dark:text-gray-400">Page {safeCurrentPage} of {totalPages}</span>
+            <Button color="light" size="sm" disabled={safeCurrentPage >= totalPages} onClick={() => setCurrentPage(page => Math.min(totalPages, page + 1))}>Next</Button>
+          </div>
+        </div>}
+      </CardBox>
 
       {/* Payment Processing Modal */}
       <Modal show={showPaymentModal} onClose={() => setShowPaymentModal(false)} size="xl">
