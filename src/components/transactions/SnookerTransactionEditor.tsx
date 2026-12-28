@@ -301,7 +301,7 @@ export default function SnookerTransactionEditor({
         </Button>
         <SnookerReceiptEditor receipts={payment.receipts || []} onSaved={onSaved} />
       </div>
-      <Modal show={open} onClose={() => !saving && setOpen(false)} size="2xl">
+      <Modal show={open} dismissible={false} onClose={() => !saving && setOpen(false)} size="2xl">
         <Modal.Header>Edit snooker transaction</Modal.Header>
         <Modal.Body>
           <div className="space-y-4">
