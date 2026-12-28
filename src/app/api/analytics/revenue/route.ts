@@ -217,7 +217,7 @@ export async function GET(request: NextRequest) {
       successRate: sql<number>`
         CASE 
           WHEN COUNT(${payments.id}) > 0 THEN
-            (COUNT(CASE WHEN ${payments.status} = 'success' THEN 1 END) * 100.0) / COUNT(${payments.id})
+            (COUNT(CASE WHEN ${payments.status} IN ('success', 'completed') THEN 1 END) * 100.0) / COUNT(${payments.id})
           ELSE 0
         END
       `,
