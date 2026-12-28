@@ -785,7 +785,7 @@ const TransactionsPage = () => {
           <div className="bg-lightsuccess p-4 rounded-lg">
             <div className="text-sm text-success">{t('Transactions.stats.successful')}</div>
             <div className="text-2xl font-bold text-success">
-              {filteredPayments.filter(p => p.status === 'success').length}
+              {filteredPayments.filter(p => p.status === 'success' || p.status === 'completed').length}
             </div>
           </div>
           <div className="bg-lightwarning p-4 rounded-lg">
@@ -799,7 +799,7 @@ const TransactionsPage = () => {
             <div className="text-2xl font-bold text-info">
               {formatCurrency(
                 filteredPayments
-                  .filter(p => p.status === 'success' || p.status === 'partial')
+                  .filter(p => p.status === 'success' || p.status === 'completed' || p.status === 'partial')
                   .reduce((sum, p) => sum + Number(p.amountReceived || 0), 0)
                   .toString()
               )}
