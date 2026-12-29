@@ -9,7 +9,7 @@ describe('calculateSessionCharge', () => {
     minimumBillableMinutes: 30,
   };
 
-  it('charges the fixed ₹100 frame amount for sessions shorter than 30 minutes', () => {
+  it('charges the configured 30-minute minimum at the package rate for shorter sessions', () => {
     const charge = calculateSessionCharge(
       start,
       new Date(start.getTime() + 20 * 60_000),
@@ -18,10 +18,10 @@ describe('calculateSessionCharge', () => {
 
     expect(charge.durationMinutes).toBe(20);
     expect(charge.billableDurationMinutes).toBe(30);
-    expect(charge.tableCost).toBe(100);
+    expect(charge.tableCost).toBe(124.8);
   });
 
-  it('charges the fixed ₹100 frame amount at exactly 30 minutes', () => {
+  it('charges the configured minimum at the package rate at exactly 30 minutes', () => {
     const charge = calculateSessionCharge(
       start,
       new Date(start.getTime() + 30 * 60_000),
@@ -30,7 +30,7 @@ describe('calculateSessionCharge', () => {
 
     expect(charge.durationMinutes).toBe(30);
     expect(charge.billableDurationMinutes).toBe(30);
-    expect(charge.tableCost).toBe(100);
+    expect(charge.tableCost).toBe(124.8);
   });
 
   it('uses the package per-minute rate for the full actual duration after 30 minutes', () => {

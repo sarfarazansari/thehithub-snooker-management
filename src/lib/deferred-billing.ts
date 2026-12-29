@@ -32,8 +32,6 @@ export type AdjustedBill = {
 };
 
 export const MAX_SESSION_DURATION_MINUTES = 6 * 60;
-const MINIMUM_FRAME_CHARGE = 100;
-
 const toAmount = (value: number | string | null | undefined, field: string): number => {
   if (value === null || value === undefined || value === '') return 0;
   const amount = Number(value);
@@ -67,14 +65,10 @@ export function calculateSessionCharge(
     ? billableDurationMinutes
     : Math.ceil(durationMinutes / 60);
 
-  // The first 30 minutes are a fixed frame charge, not 30 minutes at the
-  // package rate. Once the frame exceeds the minimum, charge actual elapsed
-  // minutes at the configured package rate.
-  const tableCost = rateType === 'per_minute' &&
-    minimumBillableMinutes > 0 &&
-    durationMinutes <= minimumBillableMinutes
-    ? MINIMUM_FRAME_CHARGE
-    : Math.round((billableUnits * rate + Number.EPSILON) * 100) / 100;
+  // A minimum billable duration is charged at the configured package rate.
+  // Example: 30 minutes × ₹4.16/min = ₹124.80. Do not replace this with a
+  // separate hardcoded frame amount, which would contradict package settings.
+  const tableCost = Math.round((billableUnits * rate + Number.EPSILON) * 100) / 100;
 
   return {
     durationMinutes,
