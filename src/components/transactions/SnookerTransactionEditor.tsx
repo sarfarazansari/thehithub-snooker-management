@@ -58,6 +58,49 @@ type TaxSettings = {
   applyToTables: boolean;
 };
 
+type EditorOptions = {
+  tables: TableOption[];
+  packages: PackageOption[];
+  customers: CustomerOption[];
+  tax: TaxSettings | null;
+};
+
+// Multiple transaction rows mount their own editor. Share the short-lived
+// options request so opening several transactions does not fire 4 requests
+// every time. Failed requests are not cached.
+let editorOptionsCache: { promise: Promise<EditorOptions>; expiresAt: number } | null = null;
+
+function getEditorOptions(): Promise<EditorOptions> {
+  if (editorOptionsCache && editorOptionsCache.expiresAt > Date.now()) {
+    return editorOptionsCache.promise;
+  }
+
+  const promise = (async () => {
+    const [tableResponse, packageResponse, customerResponse, taxResponse] = await Promise.all([
+      fetch("/api/tables"),
+      fetch("/api/pricing-packages"),
+      fetch("/api/customers"),
+      fetch("/api/settings/tax/client"),
+    ]);
+    if (!tableResponse.ok || !packageResponse.ok || !customerResponse.ok) {
+      throw new Error("Unable to load editing options.");
+    }
+    const [tables, packages, customers, tax] = await Promise.all([
+      tableResponse.json(),
+      packageResponse.json(),
+      customerResponse.json(),
+      taxResponse.ok ? taxResponse.json() : Promise.resolve(null),
+    ]);
+    return { tables, packages, customers, tax };
+  })();
+
+  editorOptionsCache = { promise, expiresAt: Date.now() + 60_000 };
+  promise.catch(() => {
+    if (editorOptionsCache?.promise === promise) editorOptionsCache = null;
+  });
+  return promise;
+}
+
 const APP_TIME_ZONE = "Asia/Kolkata";
 const INDIA_UTC_OFFSET_MINUTES = 330;
 
@@ -197,28 +240,16 @@ export default function SnookerTransactionEditor({
     let cancelled = false;
     async function loadOptions() {
       try {
-        const [tableResponse, packageResponse, customerResponse, taxResponse] = await Promise.all([
-          fetch("/api/tables"),
-          fetch("/api/pricing-packages"),
-          fetch("/api/customers"),
-          fetch("/api/settings/tax/client"),
-        ]);
-        if (!tableResponse.ok || !packageResponse.ok || !customerResponse.ok) {
-          throw new Error("Unable to load editing options.");
-        }
-        const [tableRows, packageRows, customerRows, taxSettings] = await Promise.all([
-          tableResponse.json(), packageResponse.json(), customerResponse.json(),
-          taxResponse.ok ? taxResponse.json() : Promise.resolve(null),
-        ]);
+        const options = await getEditorOptions();
         if (cancelled) return;
         setTables(
-          tableRows.some((item: TableOption) => item.id === session.tableId)
-            ? tableRows
-            : [...tableRows, { id: session.tableId, name: session.tableName || `Table ${session.tableId}` }],
+          options.tables.some((item) => item.id === session.tableId)
+            ? options.tables
+            : [...options.tables, { id: session.tableId, name: session.tableName || `Table ${session.tableId}` }],
         );
-        setPackages(packageRows);
-        setCustomers(customerRows);
-        if (taxSettings) setTax(taxSettings);
+        setPackages(options.packages);
+        setCustomers(options.customers);
+        if (options.tax) setTax(options.tax);
       } catch (loadError) {
         if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Unable to load editing options.");
       }
