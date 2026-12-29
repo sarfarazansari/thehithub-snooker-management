@@ -56,3 +56,13 @@ Before changing billing code:
 - The original ₹124.80 receipt allocations were preserved. No receipt or allocation rows were updated, and no refund was issued.
 - Post-correction verification: 138 records corrected; zero matching ₹124.80 invoices remain in the audited scope.
 - Full audit, data impact, and verification details: `docs/WORKLOG.md`.
+
+
+## Actual collection correction: 2026-12-29
+
+- The user confirmed that the affected customers actually paid ₹100, not ₹124.80, and explicitly authorized updating both receipts and allocations to match.
+- Production correction updated 137 eligible receipt amounts and their 137 single-allocation rows from ₹124.80 to ₹100.00 for WIRAKA M1 / WIRAKA FRAME-P2 sessions of 30 minutes or less.
+- Shared receipts were excluded unless they had exactly one allocation; no receipt or allocation was deleted, and no refund was created.
+- Verification found 142 scoped receipt/allocation pairs at ₹100 (137 changed in this correction and 5 already at ₹100), with zero remaining ₹124.80 pairs.
+- The earlier invoice correction documents 138 invoices; the current receipt/allocation audit identified 137 eligible ₹124.80 pairs. This one-record discrepancy is explicitly left for reconciliation rather than inventing a receipt or changing an unrelated record.
+- Detailed execution and data impact: `docs/WORKLOG.md`.
