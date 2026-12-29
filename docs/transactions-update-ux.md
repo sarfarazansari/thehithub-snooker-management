@@ -29,3 +29,27 @@
 - Base: `production`
 - PR: pending
 - Deployment: pending PR merge
+
+## Reset an incorrectly recorded payment to zero
+
+### Business rule
+- A receipt recorded even though no money was received can be corrected to ₹0 from the transaction's Payments editor.
+- ₹0 is a valid corrected receipt amount; negative amounts remain invalid.
+- The receipt and its allocation are retained as an audit/correction record. No payment history row is deleted.
+- The invoice's received total and status are recalculated from all allocations: zero received becomes `pending` with the full invoice amount due; remaining positive receipts keep it `partial` or `completed` as appropriate.
+- Shared receipts allocated across multiple invoices remain locked in this editor because changing one shared receipt would affect multiple invoices.
+
+### Implementation
+- The receipt amount input accepts zero and explains the effect in the UI.
+- `PATCH /api/payments/receipt/[id]` accepts zero and updates both the receipt amount and its single invoice allocation in one database transaction.
+- The existing receipt edit response recalculates invoice status and outstanding amount; no database migration or data correction is performed by this feature.
+
+### Verification
+- Static review of the receipt editor and PATCH validation/update flow.
+- Build, lint, and live browser tests have not been run in this environment.
+
+### PR and deployment
+- Branch: `feat/reset-payment-to-zero`
+- Base: `production`
+- PR: pending
+- Deployment: pending PR merge
