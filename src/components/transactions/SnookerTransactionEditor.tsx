@@ -209,9 +209,11 @@ type SnookerTransactionSaved = {
 export default function SnookerTransactionEditor({
   payment,
   onSaved,
+  onReceiptSaved,
 }: {
   payment: TransactionData;
   onSaved: (result: SnookerTransactionSaved) => void;
+  onReceiptSaved: () => void;
 }) {
   const session = payment.tableSessions[0]!;
   const [open, setOpen] = useState(false);
@@ -340,7 +342,7 @@ export default function SnookerTransactionEditor({
         <Button color="light" size="xs" onClick={openEditor}>
           <IconEdit className="w-4 h-4 mr-2" /> Edit snooker session
         </Button>
-        <SnookerReceiptEditor receipts={payment.receipts || []} onSaved={onSaved} />
+        <SnookerReceiptEditor receipts={payment.receipts || []} onSaved={onReceiptSaved} />
       </div>
       <Modal show={open} dismissible={false} onClose={() => !saving && setOpen(false)} size="2xl">
         <Modal.Header>Edit snooker transaction</Modal.Header>
