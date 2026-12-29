@@ -27,10 +27,10 @@ export async function PATCH(
     const notes = String(body.notes || "").trim();
     const receivedAt = new Date(body.receivedAt);
 
-    if (!Number.isFinite(rawAmount) || !Number.isFinite(amount) || amount <= 0 ||
+    if (!Number.isFinite(rawAmount) || !Number.isFinite(amount) || amount < 0 ||
       !validMethods.has(method) || reference.length > 120 || notes.length > 2000 ||
       !Number.isFinite(receivedAt.getTime()) || receivedAt > new Date()) {
-      return NextResponse.json({ error: "Enter a valid amount, payment method, date and reference details." }, { status: 400 });
+      return NextResponse.json({ error: "Enter an amount of ₹0 or more, a valid payment method, date and reference details." }, { status: 400 });
     }
 
     const result = await db.transaction(async (tx) => {
