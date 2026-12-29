@@ -61,8 +61,8 @@ export default function SnookerReceiptEditor({
   async function save() {
     if (!selected) return;
     const numericAmount = Number(amount);
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0 || !receivedAt) {
-      setError("Enter a valid received amount and payment date.");
+    if (!Number.isFinite(numericAmount) || numericAmount < 0 || !receivedAt) {
+      setError("Enter an amount of ₹0 or more and a valid payment date.");
       return;
     }
 
@@ -133,7 +133,8 @@ export default function SnookerReceiptEditor({
               <div className="text-sm text-gray-500">{selected.receiptNumber}</div>
               <div>
                 <Label htmlFor="edit-receipt-amount">Amount received (₹)</Label>
-                <TextInput id="edit-receipt-amount" type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} />
+                <TextInput id="edit-receipt-amount" type="number" min="0" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} />
+                <p className="mt-1 text-xs text-gray-500">Enter ₹0 if no payment was actually received. The invoice will become unpaid (or partially paid if other receipts exist).</p>
               </div>
               <div>
                 <Label htmlFor="edit-receipt-method">Payment method</Label>
@@ -156,7 +157,7 @@ export default function SnookerReceiptEditor({
                 <Label htmlFor="edit-receipt-notes">Notes</Label>
                 <Textarea id="edit-receipt-notes" rows={3} maxLength={2000} value={notes} onChange={(event) => setNotes(event.target.value)} />
               </div>
-              <p className="text-xs text-gray-500">Changing the amount recalculates this invoice's received and due balance. The amount cannot exceed the remaining bill after other receipts.</p>
+              <p className="text-xs text-gray-500">Changing the amount recalculates this invoice's received and due balance. Set it to ₹0 to reverse a payment that was incorrectly recorded; the receipt remains in the history as a correction record.</p>
               {error && <p className="text-sm text-red-600">{error}</p>}
             </div>
           )}
