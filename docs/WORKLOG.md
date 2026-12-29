@@ -42,3 +42,18 @@ For every task, record:
 - **Data impact:** No historical transactions, receipts, or allocations were modified by the revert.
 - **Deployment:** Not verified in this record; confirm Vercel production deployment separately.
 - **Follow-up:** Re-audit the 11 Dec 2026 transactions using the documented ₹100 rule before reporting any mismatches.
+
+## 2026-12-29 — Production correction of ₹124.80 minimum-billing invoices
+
+- **Request / objective:** Correct historical WIRAKA FRAME-P2 invoices billed at ₹124.80 under the incorrect minimum-charge calculation.
+- **Starting point:** Production Neon branch `br-rough-feather-birhsqpm`, database `neondb`, project `shy-wind-78455295`.
+- **Decision / business rule:** Applied the confirmed rule in `docs/decisions/snooker-billing-rules.md`: fixed ₹100 for actual elapsed duration up to and including 30 minutes. Scope restricted to WIRAKA M1 + WIRAKA FRAME-P2 at ₹4.16/min with 30-minute minimum.
+- **Audit before correction:** 138 matching payments; all had actual durations between 12 and 30 minutes, each invoice was ₹124.80, and each had ₹124.80 allocated from receipts.
+- **Database changes:** Updated exactly 138 rows in `payments`: `table_amount`, `calculated_amount`, and `total_amount` from ₹124.80 to ₹100. Updated the corresponding 138 `table_sessions.total_cost` values to ₹100.
+- **Data integrity:** No rows in `payment_receipts` or `payment_allocations` were updated. Verification confirmed all 138 corrected invoices still have the original ₹124.80 allocation. No refund was created.
+- **Financial impact:** Invoice totals reduced by ₹3,422.40 in aggregate (138 × ₹24.80). The original received/allocated amounts remain recorded, so the difference is excess received, not a refund or deleted receipt.
+- **Post-change verification:** 138 scoped records corrected; zero matching ₹124.80 invoices remain in the audited scope. The broader package/date query also includes pre-existing ₹100 invoices; those were not changed by this correction.
+- **Execution:** Read-only audit followed by one database transaction containing the two targeted updates and a verification query.
+- **PR / merge:** Documentation update pending in branch `docs/december-billing-data-correction`; PR not yet opened.
+- **Deployment:** Not applicable to this data-only correction; no application code changed.
+- **Known limitation:** This correction only targeted the exact ₹124.80 invoice pattern in the specified table/package and duration scope. It did not search for other incorrect amounts or other packages.

@@ -47,3 +47,12 @@ Before changing billing code:
 - Revert merge commit: `957280df1a65ac3cac443d2be6d7424a11065eac`.
 - No historical transaction, receipt, or allocation data was changed as part of the revert.
 - Any historical audit previously performed using ₹124.80 as the minimum is invalid and must be recalculated using the rule above before reporting mismatches.
+
+## Historical data correction: 2026-12-29
+
+- At the user's explicit direction, 138 production invoices for WIRAKA M1 / WIRAKA FRAME-P2 with actual elapsed durations from 12 to 30 minutes were corrected from ₹124.80 to ₹100.
+- For each of the 138 records, `payments.table_amount`, `payments.calculated_amount`, `payments.total_amount`, and `table_sessions.total_cost` were set to ₹100.
+- Aggregate invoice reduction: ₹3,422.40 (138 × ₹24.80).
+- The original ₹124.80 receipt allocations were preserved. No receipt or allocation rows were updated, and no refund was issued.
+- Post-correction verification: 138 records corrected; zero matching ₹124.80 invoices remain in the audited scope.
+- Full audit, data impact, and verification details: `docs/WORKLOG.md`.
