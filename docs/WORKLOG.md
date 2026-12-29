@@ -1,0 +1,44 @@
+# Engineering Work Log
+
+This log records meaningful work performed on THE HIT HUB Snooker Management. Add an entry for each task as work progresses; do not wait until the end to reconstruct decisions from memory.
+
+## Required entry format
+
+For every task, record:
+
+- **Date**
+- **Request / objective**
+- **Starting point:** branch and base commit; development branch must be cut from `production`
+- **Decision / business rule:** link to the relevant decision document; explicitly record assumptions and user confirmations
+- **Implementation:** files and behavior changed
+- **Data impact:** state whether database records, receipts, allocations, or other persistent data were touched
+- **Verification:** tests run, results, and any checks not run
+- **PR:** number, URL, target branch
+- **Merge:** status and merge commit SHA
+- **Deployment:** production deployment status and evidence; never mark deployed based only on a merge
+- **Known limitations / follow-up**
+
+## Workflow rules
+
+1. Inspect existing code, tests, documentation, and relevant history before changing behavior.
+2. Preserve existing business rules unless the user explicitly approves a change.
+3. Never silently replace a hardcoded business constant with a derived calculation; first establish why it exists.
+4. Create a task branch from the latest `production` branch.
+5. Keep changes and documentation in the same PR where practical. Update decision docs and this log with the implementation.
+6. Run relevant tests and report exactly what passed or was not run.
+7. Open a PR targeting `production`. Do not deploy development branches to Vercel; production deploys only from `production`.
+8. Merge only after the change and documentation are reviewed. Verify the production deployment separately.
+9. Protect customer, session, payment, receipt, and allocation data. No reset, reseed, destructive migration, or historical financial correction without explicit authorization.
+10. If a mistake is made, record the cause, impact, and corrective PR clearly.
+
+## 2026-12-29 — Billing minimum rule documentation and regression incident
+
+- **Request / objective:** Preserve the correct WIRAKA FRAME-P2 minimum billing rule and prevent future undocumented behavior changes.
+- **Starting point:** `production`; branch `docs/billing-rules-and-worklog`.
+- **Decision / business rule:** ₹100 fixed minimum for elapsed sessions up to and including 30 minutes; above 30 minutes, actual elapsed minutes × ₹4.16/minute. See `docs/decisions/snooker-billing-rules.md`.
+- **Incident:** PR #28 incorrectly replaced the fixed ₹100 minimum with ₹124.80 (30 × ₹4.16). PR #29 reverted it.
+- **Corrective PR:** #29, https://github.com/sarfarazansari/thehithub-snooker-management/pull/29
+- **Merge:** `957280df1a65ac3cac443d2be6d7424a11065eac`.
+- **Data impact:** No historical transactions, receipts, or allocations were modified by the revert.
+- **Deployment:** Not verified in this record; confirm Vercel production deployment separately.
+- **Follow-up:** Re-audit the 11 Dec 2026 transactions using the documented ₹100 rule before reporting any mismatches.
