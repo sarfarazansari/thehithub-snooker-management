@@ -873,6 +873,9 @@ const TransactionsPage = () => {
                 current?.id === result.invoice.id ? mergeUpdatedPayment(current) : current
               );
               showAlert('success', 'Snooker transaction updated successfully.');
+            }} onReceiptSaved={async () => {
+              await fetchPayments();
+              showAlert('success', 'Payment receipt updated successfully.');
             }} />}</div></Table.Cell>
           </Table.Row>)}
           </Table.Body></Table></div>
