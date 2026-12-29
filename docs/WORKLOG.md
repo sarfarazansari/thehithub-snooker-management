@@ -57,3 +57,16 @@ For every task, record:
 - **PR / merge:** Documentation update pending in branch `docs/december-billing-data-correction`; PR not yet opened.
 - **Deployment:** Not applicable to this data-only correction; no application code changed.
 - **Known limitation:** This correction only targeted the exact ₹124.80 invoice pattern in the specified table/package and duration scope. It did not search for other incorrect amounts or other packages.
+
+
+## 2026-12-29 — Correct production receipts and allocations to actual ₹100 collected
+
+- **Request / objective:** The user confirmed that customers in the affected WIRAKA FRAME-P2 sessions actually paid ₹100, and explicitly authorized correcting the receipt and allocation records to ₹100 as well.
+- **Starting point:** Git branch `production`; documentation branch `docs/receipt-allocation-correction-2026-12-29`. Production database: Neon project `shy-wind-78455295`, branch `br-rough-feather-birhsqpm`, database `neondb`.
+- **Decision / business rule:** Keep invoice, receipt, and allocation consistent with the actual ₹100 collected for eligible sessions of 30 minutes or less. Do not invent a receipt for a payment without an existing receipt/allocation. Shared receipts must not be changed unless the receipt has exactly one allocation.
+- **Implementation / data changes:** In one SQL transaction, updated 137 eligible `payment_receipts.amount` rows and their 137 matching `payment_allocations.amount` rows from ₹124.80 to ₹100.00. Eligibility required WIRAKA M1, WIRAKA FRAME-P2, ₹4.16/minute, actual duration <=30 minutes, invoice fields already corrected to ₹100, and a receipt with exactly one allocation. No payment or session rows were changed in this transaction.
+- **Verification:** Transaction returned 137 receipt updates and 137 allocation updates. Post-transaction query found 142 matching receipt/allocation pairs at ₹100 (137 changed in this task; 5 were already ₹100) and zero remaining ₹124.80 receipt/allocation pairs in the scoped invoice set. The 137 changed receipts reduce recorded received totals by ₹3,397.60 in aggregate (137 × ₹24.80), matching the user's confirmation that actual collection was ₹100. No refund was created; no receipt was deleted; no allocation was removed; no shared receipt was changed.
+- **Reconciliation note:** The prior invoice-correction log records 138 corrected invoices. The current strict receipt/allocation audit identified 137 eligible ₹124.80 pairs for correction, plus 5 pairs already at ₹100. The one-record difference from the earlier 138-invoice count is documented as an audit discrepancy; no missing receipt or allocation was fabricated, and no other record was changed to force the counts to match.
+- **PR / merge:** Documentation-only PR pending; target branch `production`.
+- **Deployment:** Not applicable. This was a direct production data correction; no application code changed and no Vercel deployment is required.
+- **Known limitations / follow-up:** The one-record invoice-versus-receipt audit discrepancy remains to be reconciled against the original transaction-level audit. No remaining ₹124.80 receipt/allocation pair was found in the stated scope.
