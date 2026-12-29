@@ -156,12 +156,19 @@ function calculatePreview(start: string, end: string, pricing: PackageOption | u
   }
 }
 
+type SnookerTransactionSaved = {
+  invoice: Partial<TransactionData> & { id: number };
+  session: Partial<SessionData> & { id: number };
+  amountReceived: number;
+  outstandingAmount: number;
+};
+
 export default function SnookerTransactionEditor({
   payment,
   onSaved,
 }: {
   payment: TransactionData;
-  onSaved: () => void;
+  onSaved: (result: SnookerTransactionSaved) => void;
 }) {
   const session = payment.tableSessions[0]!;
   const [open, setOpen] = useState(false);
@@ -282,8 +289,11 @@ export default function SnookerTransactionEditor({
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Failed to update snooker transaction.");
+      // Apply the PATCH response directly to the existing transaction row. Avoid
+      // refetching the full payments collection, which caused extra latency and
+      // could remount the row/modal while the save flow was still settling.
+      onSaved(data as SnookerTransactionSaved);
       setOpen(false);
-      onSaved();
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Failed to update snooker transaction.");
     } finally {
