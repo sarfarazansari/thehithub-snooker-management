@@ -109,7 +109,7 @@ export default function SnookerReceiptEditor({
                   <div className="font-medium text-sm break-words">{receipt.receiptNumber}</div>
                   <div className="text-sm font-semibold">{money(receipt.allocatedAmount)}</div>
                   <div className="text-xs text-gray-500 dark:text-gray-400">
-                    {receipt.method.toUpperCase()} · {new Date(receipt.receivedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
+                    {(receipt.method || "cash").toUpperCase()} · {new Date(receipt.receivedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
                   </div>
                   {receipt.allocationCount > 1 && <div className="mt-1"><Badge color="warning" size="sm">Shared receipt · editing locked</Badge></div>}
                 </div>
