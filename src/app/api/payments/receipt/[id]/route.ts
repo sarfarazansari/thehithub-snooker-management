@@ -22,21 +22,32 @@ export async function PATCH(
     const body = await request.json();
     const rawAmount = Number(body.amount);
     const amount = Math.round(rawAmount * 100) / 100;
-    const method = String(body.method || "cash").trim().toLowerCase();
-    const reference = String(body.reference || "").trim();
-    const notes = String(body.notes || "").trim();
-    const receivedAt = new Date(body.receivedAt);
 
-    if (!Number.isFinite(rawAmount) || !Number.isFinite(amount) || amount < 0 ||
-      !validMethods.has(method) || reference.length > 120 || notes.length > 2000 ||
-      !Number.isFinite(receivedAt.getTime()) || receivedAt > new Date()) {
-      return NextResponse.json({ error: "Enter an amount of ₹0 or more, a valid payment method, date and reference details." }, { status: 400 });
+    if (!Number.isFinite(rawAmount) || !Number.isFinite(amount) || amount < 0) {
+      return NextResponse.json({ error: "Enter an amount of ₹0 or more." }, { status: 400 });
     }
 
     const result = await db.transaction(async (tx) => {
       const [receipt] = await tx.select().from(paymentReceipts)
         .where(eq(paymentReceipts.id, receiptId)).for("update").limit(1);
       if (!receipt) throw new Error("RECEIPT_NOT_FOUND");
+
+      // Receipt edits may submit only the amount. For omitted fields, retain
+      // the persisted values instead of validating empty/stale form state.
+      const method = String(body.method ?? receipt.method ?? "cash").trim().toLowerCase();
+      const reference = String(body.reference ?? receipt.reference ?? "").trim();
+      const notes = String(body.notes ?? receipt.notes ?? "").trim();
+      const receivedAt = body.receivedAt
+        ? new Date(body.receivedAt)
+        : new Date(receipt.receivedAt);
+      const receivedAtChanged = body.receivedAt != null &&
+        Number.isFinite(receivedAt.getTime()) &&
+        receivedAt.getTime() !== new Date(receipt.receivedAt).getTime();
+
+      if (!validMethods.has(method) || reference.length > 120 || notes.length > 2000 ||
+        !Number.isFinite(receivedAt.getTime()) || (receivedAtChanged && receivedAt > new Date())) {
+        throw new Error("INVALID_RECEIPT_DETAILS");
+      }
 
       const allocations = await tx.select().from(paymentAllocations)
         .where(eq(paymentAllocations.receiptId, receiptId));
@@ -107,6 +118,7 @@ export async function PATCH(
       INVOICE_NOT_FOUND: { message: "Linked invoice not found", status: 404 },
       INVOICE_NOT_EDITABLE: { message: "Cancelled or failed invoices cannot have receipts edited", status: 400 },
       RECEIPT_EXCEEDS_DUE: { message: "Receipt amount cannot exceed this invoice's remaining balance after other receipts.", status: 400 },
+      INVALID_RECEIPT_DETAILS: { message: "Payment method, date or reference details are invalid.", status: 400 },
     };
     if (errors[code]) return NextResponse.json({ error: errors[code].message }, { status: errors[code].status });
     console.error("Failed to edit payment receipt:", error);
