@@ -82,3 +82,22 @@
 - PR #35: merged into `production` on 2027-01-02.
 - Merge commit: `7c1fc8a50e2667da9c084d4fe08283c0716a43be`.
 - Deployment: Vercel deployment status still requires confirmation; do not treat merge as proof of production deployment.
+
+
+## Follow-up: amount-only receipt edit validation
+
+### Reproduced production record
+- Receipt: `HIT-RCPT-HIT-IMP-20261215-070`
+- Stored amount: ₹100.00; method: `cash`; received date: 15 Dec 2026.
+- Linked invoice total: ₹153.92; status: partial.
+- The stored method is valid. The earlier fallback alone did not resolve the reported save error.
+
+### Root cause and fix
+- The PATCH endpoint previously validated payment method, date, reference and notes from the submitted form before loading the receipt. That made an amount-only update dependent on unchanged form fields being valid and present.
+- Validation now occurs after locking/loading the receipt. Omitted fields fall back to the persisted receipt values; method defaults to `cash` only when both submitted and stored values are empty.
+- The endpoint only rejects a future date when the request actually changes the stored date. An amount-only correction therefore cannot fail because of an unchanged historical date.
+- Amount validation and invoice overpayment protection remain in place. Receipt allocation and invoice recalculation behavior are unchanged.
+
+### Verification and status
+- Verified the production receipt record with a read-only query.
+- Source-level implementation reviewed. Build, lint and browser test still need to run; deployment must be checked after merge.
