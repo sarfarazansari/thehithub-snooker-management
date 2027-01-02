@@ -121,3 +121,26 @@
 - Branch: fix/receipt-editor-cash-default
 - Base: production
 - PR and deployment: pending.
+
+
+## Process Payment modal submission feedback
+
+### Business rule
+- Recording a receipt must provide immediate visible feedback while the POST request is in flight.
+- Prevent duplicate receipt submissions and prevent closing the modal while the request is processing.
+- Show a success message only after the receipt API confirms the write. If the write succeeds but the transaction list refresh fails, tell the user the receipt was recorded and a manual refresh is needed.
+- On API/network failure, keep the modal open, restore the submit button, and show the error.
+
+### Implementation
+- Added a dedicated processing state to the transactions page.
+- The Record receipt button switches to a compact spinner and “Processing payment...” label and is disabled while saving.
+- The Close action and modal dismiss handler are disabled while processing.
+- Added a handler-level processing guard, API error extraction, and guaranteed loading-state reset in finally.
+- Receipt success and transaction-list refresh outcomes are reported separately; payment API and billing calculations are unchanged.
+
+### Verification and status
+- Source-level review completed.
+- Build, lint, and browser interaction tests have not been run in this environment.
+- Branch: fix/process-payment-loading-feedback
+- Base: production
+- PR and deployment: pending.
