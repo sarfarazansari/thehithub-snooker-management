@@ -16,8 +16,16 @@ export type EditableReceipt = {
   allocatedAmount: number;
 };
 
+const validMethods = ["cash", "upi", "card", "bank_transfer"] as const;
+
+function normalizeMethod(value: string | null | undefined) {
+  const normalized = (value ?? "").trim().toLowerCase();
+  return validMethods.includes(normalized as (typeof validMethods)[number]) ? normalized : "cash";
+}
+
 function toLocalInput(value: string) {
   const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
   return local.toISOString().slice(0, 16);
 }
@@ -51,7 +59,8 @@ export default function SnookerReceiptEditor({
     setShowReceipts(false);
     setSelected(receipt);
     setAmount(String(receipt.allocatedAmount));
-    setMethod(receipt.method || "cash");
+    // Never pass an unsupported/blank persisted method into the controlled Select.
+    setMethod(normalizeMethod(receipt.method));
     setReceivedAt(toLocalInput(receipt.receivedAt));
     setReference(receipt.reference || "");
     setNotes(receipt.notes || "");
@@ -66,6 +75,9 @@ export default function SnookerReceiptEditor({
       return;
     }
 
+    const paymentMethod = normalizeMethod(method);
+    setMethod(paymentMethod);
+
     setSaving(true);
     setError("");
     try {
@@ -74,7 +86,7 @@ export default function SnookerReceiptEditor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           amount: numericAmount,
-          method: method || "cash",
+          method: paymentMethod,
           receivedAt: new Date(receivedAt).toISOString(),
           reference: reference.trim(),
           notes: notes.trim(),
@@ -109,7 +121,7 @@ export default function SnookerReceiptEditor({
                   <div className="font-medium text-sm break-words">{receipt.receiptNumber}</div>
                   <div className="text-sm font-semibold">{money(receipt.allocatedAmount)}</div>
                   <div className="text-xs text-gray-500 dark:text-gray-400">
-                    {(receipt.method || "cash").toUpperCase()} · {new Date(receipt.receivedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
+                    {normalizeMethod(receipt.method).toUpperCase()} · {new Date(receipt.receivedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
                   </div>
                   {receipt.allocationCount > 1 && <div className="mt-1"><Badge color="warning" size="sm">Shared receipt · editing locked</Badge></div>}
                 </div>
@@ -138,7 +150,7 @@ export default function SnookerReceiptEditor({
               </div>
               <div>
                 <Label htmlFor="edit-receipt-method">Payment method</Label>
-                <Select id="edit-receipt-method" value={method} onChange={(event) => setMethod(event.target.value)}>
+                <Select id="edit-receipt-method" value={normalizeMethod(method)} onChange={(event) => setMethod(normalizeMethod(event.target.value))}>
                   <option value="cash">Cash</option>
                   <option value="upi">UPI</option>
                   <option value="card">Card</option>
