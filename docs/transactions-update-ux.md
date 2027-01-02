@@ -101,3 +101,23 @@
 ### Verification and status
 - Verified the production receipt record with a read-only query.
 - Source-level implementation reviewed. Build, lint and browser test still need to run; deployment must be checked after merge.
+
+
+## Follow-up: explicit cash default in receipt edit form
+
+### Root cause
+- The previous change used a truthy fallback but did not normalize whitespace or unsupported stored values before binding the controlled Flowbite Select. The form could therefore render with a value that did not match any option.
+- The API used nullish fallback, which does not treat an empty or whitespace-only string as missing.
+
+### Fix
+- Added a client-side method normalizer. Only cash, upi, card, and bank_transfer are accepted; blank, whitespace-only, or unsupported values display and submit as cash.
+- The edit form sets the normalized value when a receipt is opened, binds the Select to the normalized value, and normalizes again before submitting.
+- The API trims and lowercases submitted and stored values before applying the fallback chain: submitted method, stored method, then cash.
+- Receipt amount, allocation, invoice balance/status calculations, shared receipt locking, and audit history are unchanged.
+
+### Verification and status
+- Source-level changes reviewed in the UI and PATCH endpoint.
+- Automated build, lint, and browser interaction tests have not been run. Do not consider this issue verified until the deployed modal is tested by opening a receipt whose method is blank/unsupported and saving an amount-only change without touching the method selector.
+- Branch: fix/receipt-editor-cash-default
+- Base: production
+- PR and deployment: pending.
