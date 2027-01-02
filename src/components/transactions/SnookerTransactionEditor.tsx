@@ -277,6 +277,7 @@ export default function SnookerTransactionEditor({
 
   function openEditor() {
     setError("");
+    setLoadingOptions(true);
     setTableId(String(session.tableId));
     setPackageId(session.pricingPackageId ?? "");
     setCustomerId(String(session.customerId ?? ""));
