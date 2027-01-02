@@ -79,5 +79,6 @@
 ### PR and deployment
 - Branch: `fix/receipt-method-and-editor-loading`
 - Base: `production`
-- PR: pending
-- Deployment: pending PR merge
+- PR #35: merged into `production` on 2027-01-02.
+- Merge commit: `7c1fc8a50e2667da9c084d4fe08283c0716a43be`.
+- Deployment: Vercel deployment status still requires confirmation; do not treat merge as proof of production deployment.
