@@ -4,7 +4,7 @@ import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useTranslations } from 'next-intl';
 import CardBox from "@/components/shared/CardBox";
-import { Button, Badge, Table, Modal, Alert, Select, Label, TextInput } from "flowbite-react";
+import { Button, Badge, Table, Modal, Alert, Select, Label, TextInput, Spinner } from "flowbite-react";
 import {
   IconRefresh,
   IconEye,
@@ -1118,7 +1118,7 @@ const TransactionsPage = () => {
           >
             {processingPayment ? (
               <>
-                <DefaultSpinner size="sm" />
+                <Spinner size="sm" />
                 <span className="ml-2">Processing payment...</span>
               </>
             ) : (
