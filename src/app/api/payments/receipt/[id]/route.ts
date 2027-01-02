@@ -32,9 +32,11 @@ export async function PATCH(
         .where(eq(paymentReceipts.id, receiptId)).for("update").limit(1);
       if (!receipt) throw new Error("RECEIPT_NOT_FOUND");
 
-      // Receipt edits may submit only the amount. For omitted fields, retain
-      // the persisted values instead of validating empty/stale form state.
-      const method = String(body.method ?? receipt.method ?? "cash").trim().toLowerCase();
+      // Normalize empty/whitespace form values before falling back to the
+      // stored method. This keeps amount-only edits independent of the Select.
+      const submittedMethod = String(body.method ?? "").trim().toLowerCase();
+      const storedMethod = String(receipt.method ?? "").trim().toLowerCase();
+      const method = submittedMethod || storedMethod || "cash";
       const reference = String(body.reference ?? receipt.reference ?? "").trim();
       const notes = String(body.notes ?? receipt.notes ?? "").trim();
       const receivedAt = body.receivedAt
