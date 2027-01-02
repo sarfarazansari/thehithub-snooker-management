@@ -51,7 +51,7 @@ export default function SnookerReceiptEditor({
     setShowReceipts(false);
     setSelected(receipt);
     setAmount(String(receipt.allocatedAmount));
-    setMethod(receipt.method);
+    setMethod(receipt.method || "cash");
     setReceivedAt(toLocalInput(receipt.receivedAt));
     setReference(receipt.reference || "");
     setNotes(receipt.notes || "");
@@ -74,7 +74,7 @@ export default function SnookerReceiptEditor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           amount: numericAmount,
-          method,
+          method: method || "cash",
           receivedAt: new Date(receivedAt).toISOString(),
           reference: reference.trim(),
           notes: notes.trim(),
