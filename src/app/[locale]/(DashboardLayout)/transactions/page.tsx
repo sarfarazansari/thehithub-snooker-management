@@ -112,6 +112,7 @@ const TransactionsPage = () => {
   const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [processingPayment, setProcessingPayment] = useState(false);
   const [showPrintLanguageModal, setShowPrintLanguageModal] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
@@ -385,12 +386,15 @@ const TransactionsPage = () => {
 
 
   const handlePayment = async (paymentId: number) => {
+    if (processingPayment) return;
     const amount = Number(paymentAmount);
     const outstanding = Number(selectedPayment?.outstandingAmount ?? selectedPayment?.totalAmount ?? 0);
     if (!Number.isFinite(amount) || amount <= 0 || amount > outstanding + 0.01) {
       showAlert('error', 'Enter a payment amount within the outstanding balance.');
       return;
     }
+
+    setProcessingPayment(true);
     try {
       const response = await fetch('/api/payments/receipt', {
         method: 'POST',
@@ -402,16 +406,23 @@ const TransactionsPage = () => {
           allocations: [{ paymentId, amount }],
         }),
       });
-      const data = await response.json();
-      if (response.ok) {
-        showAlert('success', 'Receipt recorded and invoice balance updated.');
-        await fetchPayments();
-        setShowPaymentModal(false);
-      } else {
-        showAlert('error', data.error || 'Failed to record receipt.');
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to record receipt.');
       }
+
+      const refreshed = await fetchPayments();
+      setShowPaymentModal(false);
+      showAlert(
+        refreshed ? 'success' : 'error',
+        refreshed
+          ? 'Receipt recorded and invoice balance updated.'
+          : 'Receipt was recorded, but the transaction list could not refresh. Please refresh the page.',
+      );
     } catch (error) {
-      showAlert('error', tAlerts('failedToProcessPayment'));
+      showAlert('error', error instanceof Error ? error.message : tAlerts('failedToProcessPayment'));
+    } finally {
+      setProcessingPayment(false);
     }
   };
 
@@ -901,7 +912,7 @@ const TransactionsPage = () => {
       </CardBox>
 
       {/* Payment Processing Modal */}
-      <Modal show={showPaymentModal} onClose={() => setShowPaymentModal(false)} size="xl">
+      <Modal show={showPaymentModal} onClose={() => !processingPayment && setShowPaymentModal(false)} size="xl">
         <Modal.Header>{t('Transactions.processPayment.title')}</Modal.Header>
         <Modal.Body>
           {selectedPayment && (
@@ -1103,11 +1114,21 @@ const TransactionsPage = () => {
           <Button
             color="success"
             onClick={() => selectedPayment && handlePayment(selectedPayment.id)}
+            disabled={processingPayment}
           >
-            <IconCreditCard className="w-4 h-4 mr-2" />
-            Record receipt
+            {processingPayment ? (
+              <>
+                <DefaultSpinner size="sm" />
+                <span className="ml-2">Processing payment...</span>
+              </>
+            ) : (
+              <>
+                <IconCreditCard className="w-4 h-4 mr-2" />
+                Record receipt
+              </>
+            )}
           </Button>
-          <Button color="light" onClick={() => setShowPaymentModal(false)}>Close</Button>
+          <Button color="light" onClick={() => setShowPaymentModal(false)} disabled={processingPayment}>Close</Button>
         </Modal.Footer>
       </Modal>
 
