@@ -53,3 +53,31 @@
 - Base: `production`
 - PR: pending
 - Deployment: pending PR merge
+
+
+## Payment receipt method fallback and transaction editor loading
+
+### Business rule
+- Editing a receipt amount must not require the user to touch the payment-method control.
+- Preserve the receipt's existing method when present; if the stored or submitted method is empty, use `cash` as the default.
+- Opening the snooker transaction editor must visibly communicate while table, package, customer, and tax options are being fetched. The save action must remain unavailable until option loading has completed.
+
+### Implementation
+- `SnookerReceiptEditor` initializes the payment-method field from the receipt and falls back to `cash` when the receipt method is empty. The PATCH payload also sends `cash` if the client state is empty.
+- `PATCH /api/payments/receipt/[id]` normalizes the method and defaults an omitted/empty value to `cash`, while retaining server-side validation against supported methods.
+- `SnookerTransactionEditor` tracks option-loading state, shows a visible status message while the options request is pending, and disables save until loading finishes. Cancellation prevents stale requests from updating the closed editor.
+
+### Regression protection
+- Preserve the existing transaction edit behavior: PATCH response is applied directly to the current row, editor remains open during save, and failed saves keep the editor open with the API error.
+- Preserve receipt/allocation audit history and the ₹0 receipt correction behavior.
+- Preserve shared receipt locking and all existing billing calculations.
+
+### Verification
+- Source-level review of receipt UI fallback, API fallback/validation, and transaction editor loading/save guards.
+- Automated build, lint, and browser interaction tests are still required; no claim of runtime verification is made from GitHub source editing alone.
+
+### PR and deployment
+- Branch: `fix/receipt-method-and-editor-loading`
+- Base: `production`
+- PR: pending
+- Deployment: pending PR merge

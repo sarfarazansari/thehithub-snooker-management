@@ -51,7 +51,7 @@ export default function SnookerReceiptEditor({
     setShowReceipts(false);
     setSelected(receipt);
     setAmount(String(receipt.allocatedAmount));
-    setMethod(receipt.method);
+    setMethod(receipt.method || "cash");
     setReceivedAt(toLocalInput(receipt.receivedAt));
     setReference(receipt.reference || "");
     setNotes(receipt.notes || "");
@@ -74,7 +74,7 @@ export default function SnookerReceiptEditor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           amount: numericAmount,
-          method,
+          method: method || "cash",
           receivedAt: new Date(receivedAt).toISOString(),
           reference: reference.trim(),
           notes: notes.trim(),
@@ -109,7 +109,7 @@ export default function SnookerReceiptEditor({
                   <div className="font-medium text-sm break-words">{receipt.receiptNumber}</div>
                   <div className="text-sm font-semibold">{money(receipt.allocatedAmount)}</div>
                   <div className="text-xs text-gray-500 dark:text-gray-400">
-                    {receipt.method.toUpperCase()} · {new Date(receipt.receivedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
+                    {(receipt.method || "cash").toUpperCase()} · {new Date(receipt.receivedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
                   </div>
                   {receipt.allocationCount > 1 && <div className="mt-1"><Badge color="warning" size="sm">Shared receipt · editing locked</Badge></div>}
                 </div>

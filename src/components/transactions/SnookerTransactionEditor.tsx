@@ -218,6 +218,7 @@ export default function SnookerTransactionEditor({
   const session = payment.tableSessions[0]!;
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [loadingOptions, setLoadingOptions] = useState(false);
   const [error, setError] = useState("");
   const [tables, setTables] = useState<TableOption[]>([]);
   const [packages, setPackages] = useState<PackageOption[]>([]);
@@ -241,6 +242,8 @@ export default function SnookerTransactionEditor({
     if (!open) return;
     let cancelled = false;
     async function loadOptions() {
+      setLoadingOptions(true);
+      setError("");
       try {
         const options = await getEditorOptions();
         if (cancelled) return;
@@ -254,6 +257,8 @@ export default function SnookerTransactionEditor({
         if (options.tax) setTax(options.tax);
       } catch (loadError) {
         if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Unable to load editing options.");
+      } finally {
+        if (!cancelled) setLoadingOptions(false);
       }
     }
     void loadOptions();
@@ -272,6 +277,7 @@ export default function SnookerTransactionEditor({
 
   function openEditor() {
     setError("");
+    setLoadingOptions(true);
     setTableId(String(session.tableId));
     setPackageId(session.pricingPackageId ?? "");
     setCustomerId(String(session.customerId ?? ""));
@@ -290,6 +296,7 @@ export default function SnookerTransactionEditor({
 
   async function save() {
     setError("");
+    if (loadingOptions) return;
     if (!tableId || !packageId || !customerName.trim() || !startTime || !endTime || !preview) {
       setError("Complete all required fields and check the session times.");
       return;
@@ -348,6 +355,7 @@ export default function SnookerTransactionEditor({
         <Modal.Header>Edit snooker transaction</Modal.Header>
         <Modal.Body>
           <div className="space-y-4">
+            {loadingOptions && <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 p-3 text-sm text-blue-700 dark:text-blue-200" role="status">Loading transaction editing options...</div>}
             <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3 text-sm">
               <div className="flex justify-between"><span>Already received</span><strong>{money(received)}</strong></div>
               <div className="flex justify-between"><span>Current invoice total</span><strong>{money(Number(payment.totalAmount))}</strong></div>
@@ -417,7 +425,7 @@ export default function SnookerTransactionEditor({
           </div>
         </Modal.Body>
         <Modal.Footer>
-          <Button color="primary" onClick={save} disabled={saving || !preview || !!preview.validationError || preview.totalAmount < 0 || ((Number(discountAmount) !== 0 || Number(roundOffAmount) !== 0 || manualOverrideAmount !== "") && !adjustmentReason.trim())}>
+          <Button color="primary" onClick={save} disabled={loadingOptions || saving || !preview || !!preview.validationError || preview.totalAmount < 0 || ((Number(discountAmount) !== 0 || Number(roundOffAmount) !== 0 || manualOverrideAmount !== "") && !adjustmentReason.trim())}>
             {saving ? "Saving..." : "Save changes"}
           </Button>
           <Button color="light" onClick={() => setOpen(false)} disabled={saving}>Cancel</Button>

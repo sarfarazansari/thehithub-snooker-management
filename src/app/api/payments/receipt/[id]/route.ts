@@ -22,7 +22,7 @@ export async function PATCH(
     const body = await request.json();
     const rawAmount = Number(body.amount);
     const amount = Math.round(rawAmount * 100) / 100;
-    const method = String(body.method || "").trim();
+    const method = String(body.method || "cash").trim().toLowerCase();
     const reference = String(body.reference || "").trim();
     const notes = String(body.notes || "").trim();
     const receivedAt = new Date(body.receivedAt);
